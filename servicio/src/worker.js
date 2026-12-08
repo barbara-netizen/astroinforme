@@ -29,7 +29,7 @@
 
 import { auditReport, refText } from "../../audit.js";
 import { argumentAudit } from "../../argument_audit.js";
-import { sendMail as sendMailLink, sendMailResult, mailRetryable, fullReportMail, mailEnabled as mailOn, validEmail as emailOk } from "./mail.js";
+import { sendMail as sendMailLink, sendMailResult, mailRetryable, fullReportMail, mailEnabled as mailOn, validEmail as emailOk, giftLineUrl } from "./mail.js";
 import { sha256Hex as sha256OfText } from "./order.js";
 import { bankEnabled, bankId, bankEntry, deposit, depositComment, purgeOld, validBankId } from "./bank.js";
 import { proseAudit, describeProse, fingerprint, repeatedMyth, PROSE_AUDIT_VERSION } from "../../prose_audit.js";
@@ -38,9 +38,10 @@ import { IDIOMA, TRATAMIENTO, PROMPT_ANALISIS, PROMPT_INFORME, PROMPT_CORRECCION
 import { normalizePayload, normalizeRequestId } from "./validate.js";
 import { ledger } from "./ledger.js";
 import { routePayments, routeOrders, notifyOrderGeneration, runControls } from "./orders.js";
+import { GIFT_RE, GIFT_THANKS_MAX, resolveGift, giftRedeemed, giftView } from "./gift.js";
 import { getProvider, providerNames } from "./payments/provider.js";
 
-export const SERVICE_VERSION = "2.6.3";
+export const SERVICE_VERSION = "2.7.0";
 const DEFAULT_MODEL = "claude-opus-5-5";
 // la app vive en asterorbis.com (desde el 2-nov-2026); la dirección de GitHub Pages redirige allí y se conserva por las dudas
 const DEFAULT_ORIGINS = "https://asterorbis.com,https://www.asterorbis.com,https://barbara-netizen.github.io";
@@ -113,6 +114,7 @@ export async function resolveCode(env, code) {
   if (!code || code.startsWith("ORDER:")) return null; // cupo interno de pedidos pagos: nunca se acepta como código
   const codes = await allCodes(env);
   if (code in codes) return { limit: codes[code], kind: "code" };
+  if (GIFT_RE.test(code)) return resolveGift(env, code);
   if (env.GUMROAD_PRODUCT_ID && LICENSE_RE.test(code)) return verifyLicense(env, code);
   return null;
 }
@@ -536,7 +538,9 @@ export async function admit(request, env, cors, { requireCode, cap, incoming }) 
   // correo opcional para recibir el informe completo al terminar (2.6). Las compras ya tienen su propio correo.
   const ne = incoming && typeof incoming.notify_email === "string" ? incoming.notify_email.trim() : "";
   const notifyEmail = ne && emailOk(ne) && codeKind !== "order" && mailOn(env) ? ne : null;
-  return { job: { payload, fp, token, codeKind, order, requestId, useCode, code: useCode ? code : null, limit, mk, vKey, vUsed, dKey, dUsed, notifyEmail } };
+  // regalo (2.7): unas palabras opcionales de quien recibe para quien regaló; se reenvían tal cual y no se guardan
+  const giftThanks = codeKind === "gift" && incoming && typeof incoming.gift_thanks === "string" ? incoming.gift_thanks.trim().slice(0, GIFT_THANKS_MAX) || null : null;
+  return { job: { payload, fp, token, codeKind, order, requestId, useCode, code: useCode ? code : null, limit, mk, vKey, vUsed, dKey, dUsed, notifyEmail, giftThanks } };
 }
 
 /**
@@ -606,6 +610,8 @@ export async function finalizeJob(env, job, spent, result, error, extra = {}) {
   if (mailInfo && mailInfo.status === "rejected") await alertMailFailure(env, job, genId, mailInfo).catch(() => { });
   // pedido pago: el pedido registra cómo terminó la generación (entregado o fallido, para la cola de excepciones)
   if (job.codeKind === "order") await notifyOrderGeneration(env, job.orderId, requestId, outcome).catch(() => { });
+  // regalo: aviso a quien regaló y a Bárbara cuando el informe se entregó
+  if (job.codeKind === "gift" && outcome === "delivered") await giftRedeemed(env, job.code, job.giftThanks).catch(() => { });
   return out;
 }
 
@@ -622,7 +628,8 @@ export async function mailReportLink(env, job, report, waits = MAIL_WAITS_MS) {
   const payload = { ...job.payload, person: { first_name: null } }; // la carta para rearmar la rueda; sin el nombre
   await env.ASTRO_KV.put("lnk:" + id, JSON.stringify({ keyHash: await sha256OfText(key), report, payload, at: new Date().toISOString() }), { expirationTtl: LINK_TTL });
   const url = `${(env.APP_URL || "https://asterorbis.com").replace(/\/$/, "")}/?informe=${id}#k=${key}`;
-  const m = fullReportMail(job.payload.request.report_language, report, url, LINK_DAYS);
+  // a quien recibió un regalo no se le ofrece regalar en el mismo correo
+  const m = fullReportMail(job.payload.request.report_language, report, url, LINK_DAYS, job.codeKind === "gift" ? null : giftLineUrl(env));
   let r = { ok: false, status: null }, tries = 0;
   while (tries < MAIL_TRIES) {
     tries++;
@@ -739,6 +746,12 @@ export default {
       if (r) return r;
     }
 
+    // tarjeta de regalo (2.7): para quién es, la dedicatoria y si el código sigue valiendo; nunca el correo de quien compró
+    if (request.method === "GET" && url.pathname.startsWith("/gifts/")) {
+      const code = decodeURIComponent(url.pathname.slice(7)).trim().toUpperCase();
+      const v = GIFT_RE.test(code) ? await giftView(env, code) : null;
+      return v ? json(v, 200, { ...cors, "cache-control": "no-store" }) : json({ error: "not_found" }, 404, cors);
+    }
     // informe guardado detrás de un enlace privado del correo: GET /links/<id>
     if (request.method === "GET" && url.pathname.startsWith("/links/")) {
       if (!env.ASTRO_KV) return json({ error: "not_configured" }, 503, cors);

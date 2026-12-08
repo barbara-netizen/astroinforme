@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AsterOrbis · Regalá un informe</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root { --bg: #eceeea; --panel: #f7f8f5; --ink: #1c2230; --muted: #5d6573; --line: #c9cdc6; --accent: #8a5a12; --btn: #1f3a5f;
+  --f-display: "Bodoni Moda", Georgia, serif; --f-body: "Source Sans 3", system-ui, sans-serif; --f-data: "IBM Plex Mono", ui-monospace, monospace; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #11151c; --panel: #181d26; --ink: #e3e5e0; --muted: #98a0ad; --line: #2c3340; --accent: #d6a752; --btn: #3c6aa3; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #11151c; --panel: #181d26; --ink: #e3e5e0; --muted: #98a0ad; --line: #2c3340; --accent: #d6a752; --btn: #3c6aa3; color-scheme: dark }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--f-body); }
+.wrap { max-width: 40rem; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--ink); padding-bottom: 12px; }
+.top a { font-family: var(--f-data); font-size: 0.78rem; letter-spacing: 0.08em; color: var(--ink); }
+nav.langs { display: flex; gap: 10px; }
+nav.langs button { font-family: var(--f-data); font-size: 0.78rem; letter-spacing: 0.08em; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+nav.langs button[aria-current="true"] { color: var(--accent); text-decoration: none; }
+h1 { font-family: var(--f-display); font-weight: 500; line-height: 1.2; font-size: clamp(1.9rem, 6vw, 2.5rem); margin: 24px 0 8px; }
+p { max-width: 68ch; }
+a { color: var(--accent); }
+.card { background: var(--panel); border: 1px solid var(--line); margin: 20px 0; }
+.card img { display: block; width: 100%; height: auto; }
+.card .body { padding: 18px 20px 22px; }
+.card .to { font-family: var(--f-display); font-size: 1.7rem; margin: 0 0 8px; line-height: 1.2; }
+.card .msg { font-style: italic; white-space: pre-line; margin: 0; }
+.card figcaption { font-size: 0.75rem; color: var(--muted); padding: 6px 20px 0; }
+.fld { display: grid; gap: 4px; margin: 0 0 14px; }
+label { font-weight: 600; }
+.hint { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
+input, textarea, select { font: inherit; padding: 9px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px; width: 100%; box-sizing: border-box; }
+textarea { resize: vertical; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.check input { width: auto; margin-top: 5px; }
+.btn { display: inline-block; background: var(--btn); color: #fff; border: 0; border-radius: 999px; padding: 12px 22px; font: 600 1rem var(--f-body); cursor: pointer; text-decoration: none; }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.note { border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 10px 14px; background: var(--panel); }
+.small { font-size: 0.9rem; color: var(--muted); }
+.price { font-family: var(--f-data); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="./" id="back">← AsterOrbis</a><nav class="langs" aria-label="Idioma / Sprache / Language"><button type="button" data-l="es">ES</button><button type="button" data-l="de">DE</button><button type="button" data-l="en">EN</button></nav></div>
+
+  <!-- compra -->
+  <main id="v-buy" hidden>
+    <h1 data-t="buy.h"></h1>
+    <p data-t="buy.lede"></p>
+    <figure class="card" style="margin-top:8px"><img src="assets/02-marca-guardian-del-universo.jpg" width="1000" height="750" alt="" id="buy-img"><figcaption>Bárbara Gutiérrez, «El guardián del universo»</figcaption></figure>
+    <p id="closed" class="note" hidden data-t="buy.closed"></p>
+    <form id="gift-form" novalidate>
+      <div class="fld"><label for="g-to"><span data-t="f.to"></span> <span class="hint" data-t="f.to.hint"></span></label><input id="g-to" maxlength="60" autocomplete="off" required></div>
+      <div class="fld"><label for="g-msg"><span data-t="f.msg"></span> <span class="hint" data-t="f.msg.hint"></span></label><textarea id="g-msg" maxlength="300" rows="4"></textarea></div>
+      <div class="fld"><label for="g-lang"><span data-t="f.lang"></span></label><select id="g-lang"><option value="es">Español</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
+      <div class="fld"><label for="g-email"><span data-t="f.email"></span> <span class="hint" data-t="f.email.hint"></span></label><input id="g-email" type="email" autocomplete="email" inputmode="email" required></div>
+      <p class="small" data-t="buy.how"></p>
+      <p class="small" data-t="buy.refund"></p>
+      <label class="check"><input type="checkbox" id="g-terms"> <span><span data-t="f.terms"></span> <a href="terminos.html" target="_blank" rel="noopener" data-t="f.terms.link"></a> · <a href="privacidad.html" target="_blank" rel="noopener" data-t="f.privacy.link"></a></span></label>
+      <p style="margin:18px 0 6px"><button type="submit" class="btn" id="g-pay"></button></p>
+      <p id="g-status" class="note" hidden role="status"></p>
+    </form>
+  </main>
+
+  <!-- vuelta del pago -->
+  <main id="v-back" hidden>
+    <h1 id="back-h"></h1>
+    <p id="back-text"></p>
+    <p><a href="./" class="btn" data-t="back.app"></a></p>
+  </main>
+
+  <!-- tarjeta -->
+  <main id="v-card" hidden>
+    <figure class="card"><img src="assets/02-marca-guardian-del-universo.jpg" width="1000" height="750" alt="" id="card-img"><figcaption>Bárbara Gutiérrez, «El guardián del universo»</figcaption>
+      <div class="body"><p class="to" id="card-to"></p><p class="msg" id="card-msg"></p></div></figure>
+    <p data-t="card.intro1"></p>
+    <p data-t="card.intro2"></p>
+    <p id="card-state" class="note" hidden></p>
+    <p id="card-go-wrap"><a class="btn" id="card-go" data-t="card.go"></a></p>
+    <p class="small" id="card-until"></p>
+    <p class="small"><a href="./?muestra" data-t="card.sample"></a></p>
+  </main>
+</div>
+<script type="module">
+import { CONFIG } from "./config.js";
+const SVC = (CONFIG.interpreterUrl || "").trim();
+const $ = (s) => document.querySelector(s);
+const T = {
+  es: {
+    title: "Regalá un informe",
+    "buy.h": "Regalá un informe",
+    "buy.lede": "Comprás un informe para otra persona. Te llega por correo una tarjeta digital con un código de un uso, para que se la mandes como prefieras. Quien la recibe completa sus datos de nacimiento y recibe su informe.",
+    "buy.closed": "Los regalos se habilitan cuando abra la venta.",
+    "f.to": "Para quién es", "f.to.hint": "El nombre que va a aparecer en la tarjeta.",
+    "f.msg": "Dedicatoria", "f.msg.hint": "Opcional, hasta 300 caracteres.",
+    "f.lang": "Idioma de la tarjeta y del aviso",
+    "f.email": "Tu correo", "f.email.hint": "Ahí te llega la tarjeta y, cuando se use el regalo, un aviso.",
+    "buy.how": "El código vale seis meses y sirve para un informe. Cuando la persona lo use y reciba su informe, te aviso por correo, con unas palabras suyas si quiere escribirlas. No vas a recibir sus datos de nacimiento ni su correo.",
+    "buy.refund": "Podés pedir la devolución dentro de los 10 días corridos desde la compra, mientras el código no se haya usado. Pasado ese plazo, o una vez usado, no hay reembolso. Si el informe no llega o sale con un error de la app, se vuelve a generar o se devuelve el dinero.",
+    "f.terms": "Acepto los", "f.terms.link": "Términos de compra", "f.privacy.link": "Privacidad",
+    pay: (p) => p ? `Pagar ${p} con Mercado Pago` : "Pagar con Mercado Pago",
+    "err.to": "Falta el nombre de quien recibe el regalo.", "err.email": "Revisá tu correo.", "err.terms": "Para seguir, aceptá los términos de compra.",
+    "err.generic": "No se pudo abrir el pago. Probá de nuevo en un rato.", "err.unavailable": "Hoy no hay informes disponibles. Probá de nuevo más tarde.",
+    "back.ok.h": "Gracias por tu regalo", "back.ok": "Cuando Mercado Pago confirme el pago, te llega por correo la tarjeta con el código. Suele tardar unos minutos. Si no la ves, revisá la carpeta de spam.",
+    "back.pend.h": "Pago pendiente", "back.pend": "Mercado Pago todavía no confirmó el pago. Cuando lo confirme, te llega la tarjeta por correo.",
+    "back.err.h": "El pago no se completó", "back.err": "No se hizo ningún cobro. Podés volver a intentarlo.",
+    "back.app": "Ir a AsterOrbis",
+    "card.intro1": "AsterOrbis arma un informe de astrología psicológica a partir de tu carta natal: no hace predicciones, describe tensiones, recursos y formas de desarrollo que aparecen en tu carta.",
+    "card.intro2": "Para pedirlo, solo necesitás tu fecha, hora y lugar de nacimiento, y un correo para recibir el informe en PDF. El código ya va cargado.",
+    "card.go": "Pedir mi informe", "card.sample": "Ver un informe de muestra",
+    "card.until": (d) => `El código vale hasta el ${d} y sirve para un informe.`,
+    "card.used": "Este regalo ya se usó.", "card.expired": "Este regalo venció.", "card.revoked": "Este regalo ya no es válido.",
+    "card.missing": "No encuentro esta tarjeta. Revisá que el enlace esté completo.",
+    "card.to": (n) => `Para ${n}`,
+  },
+  de: {
+    title: "Einen Bericht verschenken",
+    "buy.h": "Einen Bericht verschenken",
+    "buy.lede": "Du kaufst einen Bericht für eine andere Person. Per E-Mail erhältst du eine digitale Karte mit einem einmal gültigen Code, die du ihr schicken kannst, wie du möchtest. Die beschenkte Person gibt ihre Geburtsdaten ein und erhält ihren Bericht.",
+    "buy.closed": "Geschenke sind möglich, sobald der Verkauf beginnt.",
+    "f.to": "Für wen", "f.to.hint": "Der Name, der auf der Karte steht.",
+    "f.msg": "Widmung", "f.msg.hint": "Optional, bis zu 300 Zeichen.",
+    "f.lang": "Sprache der Karte und der Benachrichtigung",
+    "f.email": "Deine E-Mail-Adresse", "f.email.hint": "Dorthin kommen die Karte und, wenn das Geschenk eingelöst wird, eine Nachricht.",
+    "buy.how": "Der Code gilt sechs Monate und reicht für einen Bericht. Wenn die Person ihn einlöst und ihren Bericht erhält, sage ich dir per E-Mail Bescheid, mit ein paar Worten von ihr, wenn sie welche schreibt. Ihre Geburtsdaten und ihre E-Mail-Adresse erhältst du nicht.",
+    "buy.refund": "Du kannst innerhalb von 10 Kalendertagen ab dem Kauf eine Rückerstattung verlangen, solange der Code nicht benutzt wurde. Danach oder nach der Nutzung gibt es keine Rückerstattung. Kommt der Bericht nicht an oder entsteht er durch einen Fehler der App fehlerhaft, wird er neu erstellt oder das Geld erstattet.",
+    "f.terms": "Ich akzeptiere die", "f.terms.link": "Kaufbedingungen", "f.privacy.link": "Datenschutz",
+    pay: (p) => p ? `${p} mit Mercado Pago bezahlen` : "Mit Mercado Pago bezahlen",
+    "err.to": "Der Name der beschenkten Person fehlt.", "err.email": "Prüfe deine E-Mail-Adresse.", "err.terms": "Bitte akzeptiere die Kaufbedingungen.",
+    "err.generic": "Die Zahlung konnte nicht geöffnet werden. Versuch es später noch einmal.", "err.unavailable": "Heute sind keine Berichte verfügbar. Versuch es später noch einmal.",
+    "back.ok.h": "Danke für dein Geschenk", "back.ok": "Sobald Mercado Pago die Zahlung bestätigt, kommt die Karte mit dem Code per E-Mail. Das dauert meist ein paar Minuten. Sieh sonst im Spam-Ordner nach.",
+    "back.pend.h": "Zahlung ausstehend", "back.pend": "Mercado Pago hat die Zahlung noch nicht bestätigt. Danach kommt die Karte per E-Mail.",
+    "back.err.h": "Die Zahlung wurde nicht abgeschlossen", "back.err": "Es wurde nichts abgebucht. Du kannst es noch einmal versuchen.",
+    "back.app": "Zu AsterOrbis",
+    "card.intro1": "AsterOrbis erstellt aus deinem Geburtshoroskop einen Bericht der psychologischen Astrologie: keine Vorhersagen, sondern Spannungen, Ressourcen und Entwicklungswege, die in deinem Horoskop erscheinen.",
+    "card.intro2": "Dafür brauchst du nur Geburtsdatum, -zeit und -ort und eine E-Mail-Adresse, um den Bericht als PDF zu erhalten. Der Code ist schon eingetragen.",
+    "card.go": "Meinen Bericht anfordern", "card.sample": "Einen Beispielbericht ansehen",
+    "card.until": (d) => `Der Code gilt bis ${d} und reicht für einen Bericht.`,
+    "card.used": "Dieses Geschenk wurde bereits eingelöst.", "card.expired": "Dieses Geschenk ist abgelaufen.", "card.revoked": "Dieses Geschenk ist nicht mehr gültig.",
+    "card.missing": "Diese Karte wurde nicht gefunden. Prüfe, ob der Link vollständig ist.",
+    "card.to": (n) => `Für ${n}`,
+  },
+  en: {
+    title: "Give a report",
+    "buy.h": "Give a report as a gift",
+    "buy.lede": "You buy a report for someone else. You receive by email a digital card with a single-use code, to send them however you like. They enter their birth data and receive their report.",
+    "buy.closed": "Gifts will be available when sales open.",
+    "f.to": "Who it is for", "f.to.hint": "The name that will appear on the card.",
+    "f.msg": "Dedication", "f.msg.hint": "Optional, up to 300 characters.",
+    "f.lang": "Language of the card and the notice",
+    "f.email": "Your email", "f.email.hint": "The card goes there and, when the gift is used, a notice.",
+    "buy.how": "The code is valid for six months and covers one report. When they use it and receive their report, I will let you know by email, with a few words from them if they want to write some. You will not receive their birth data or their email.",
+    "buy.refund": "You can ask for a refund within 10 calendar days of purchase, as long as the code has not been used. After that, or once it has been used, there is no refund. If the report does not arrive or comes out wrong because of an app error, it is generated again or the money is refunded.",
+    "f.terms": "I accept the", "f.terms.link": "Terms of purchase", "f.privacy.link": "Privacy",
+    pay: (p) => p ? `Pay ${p} with Mercado Pago` : "Pay with Mercado Pago",
+    "err.to": "The recipient's name is missing.", "err.email": "Check your email address.", "err.terms": "To continue, accept the terms of purchase.",
+    "err.generic": "The payment could not be opened. Try again later.", "err.unavailable": "No reports are available today. Try again later.",
+    "back.ok.h": "Thank you for your gift", "back.ok": "When Mercado Pago confirms the payment, the card with the code will arrive by email. It usually takes a few minutes. If you don't see it, check your spam folder.",
+    "back.pend.h": "Payment pending", "back.pend": "Mercado Pago has not confirmed the payment yet. When it does, the card will arrive by email.",
+    "back.err.h": "The payment was not completed", "back.err": "Nothing was charged. You can try again.",
+    "back.app": "Go to AsterOrbis",
+    "card.intro1": "AsterOrbis writes a psychological astrology report from your birth chart: no predictions, but the tensions, resources and paths of development that appear in your chart.",
+    "card.intro2": "To request it you only need your date, time and place of birth, and an email to receive the report as a PDF. The code is already filled in.",
+    "card.go": "Request my report", "card.sample": "See a sample report",
+    "card.until": (d) => `The code is valid until ${d} and covers one report.`,
+    "card.used": "This gift has already been used.", "card.expired": "This gift has expired.", "card.revoked": "This gift is no longer valid.",
+    "card.missing": "This card could not be found. Check that the link is complete.",
+    "card.to": (n) => `For ${n}`,
+  },
+};
+const LANGS = ["es", "de", "en"], LOC = { es: "es-AR", de: "de-DE", en: "en-GB" };
+let lang = (() => { let l = null; try { l = localStorage.getItem("astroinforme.lang"); } catch (e) { } if (!LANGS.includes(l)) l = (navigator.language || "es").slice(0, 2).toLowerCase(); return LANGS.includes(l) ? l : "es"; })();
+let health = null, view = null, cardData = null;
+const t = (k, ...a) => { const v = (T[lang] || T.es)[k]; return typeof v === "function" ? v(...a) : v; };
+const q = new URLSearchParams(location.search);
+const ALT = "Bárbara Gutiérrez, «El guardián del universo»: papel calado verde sobre fondo turquesa; en el centro, un hombre descalzo tendido con brazos y piernas abiertos.";
+
+function priceText() {
+  const n = Number(health && health.prices && health.prices.ARS); if (!(n > 0)) return "";
+  return "$ " + n.toLocaleString(LOC[lang] || "es-AR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
+function selling() {
+  let test = false; try { test = q.get("venta") === "prueba" || sessionStorage.getItem("astroinforme.venta") === "prueba"; if (test) sessionStorage.setItem("astroinforme.venta", "prueba"); } catch (e) { }
+  const open = test || CONFIG.mode === "paid";
+  return open && !!health && health.mode === "paid" && (health.payments || []).includes("mercadopago") && health.available !== false;
+}
+function paint() {
+  document.documentElement.lang = lang;
+  document.title = "AsterOrbis · " + t("title");
+  document.querySelectorAll("nav.langs button").forEach((b) => b.setAttribute("aria-current", b.dataset.l === lang ? "true" : "false"));
+  document.querySelectorAll("[data-t]").forEach((el) => { const v = t(el.dataset.t); if (typeof v === "string") el.textContent = v; });
+  $("#back").href = "./#" + lang;
+  $("#buy-img").alt = ALT; $("#card-img").alt = ALT;
+  if (view === "buy") {
+    const on = selling();
+    $("#closed").hidden = on;
+    $("#g-pay").textContent = t("pay", priceText());
+    $("#g-pay").disabled = !on;
+  }
+  if (view === "back") {
+    const r = q.get("resultado"), k = r === "ok" ? "ok" : r === "pendiente" ? "pend" : "err";
+    $("#back-h").textContent = t(`back.${k}.h`); $("#back-text").textContent = t(`back.${k}`);
+  }
+  if (view === "card") paintCard();
+}
+function paintCard() {
+  const g = cardData, st = $("#card-state");
+  if (!g) { $("#card-to").textContent = ""; $("#card-msg").textContent = ""; st.textContent = t("card.missing"); st.hidden = false; $("#card-go-wrap").hidden = true; $("#card-until").textContent = ""; return; }
+  $("#card-to").textContent = t("card.to", g.to);
+  $("#card-msg").textContent = g.message || ""; $("#card-msg").hidden = !g.message;
+  const bad = g.revoked ? "card.revoked" : g.expired ? "card.expired" : g.used ? "card.used" : null;
+  st.hidden = !bad; if (bad) st.textContent = t(bad);
+  $("#card-go-wrap").hidden = !!bad;
+  $("#card-go").href = "./?regalo=" + encodeURIComponent(q.get("tarjeta").trim().toUpperCase());
+  $("#card-until").textContent = bad ? "" : t("card.until", new Date(g.expires_at).toLocaleDateString(LOC[lang], { day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" }));
+}
+document.querySelectorAll("nav.langs button").forEach((b) => b.addEventListener("click", () => { lang = b.dataset.l; try { localStorage.setItem("astroinforme.lang", lang); } catch (e) { } paint(); }));
+
+const newKey = () => "gift-" + [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("");
+$("#gift-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const st = $("#g-status"), say = (k) => { st.textContent = t(k); st.hidden = false; };
+  st.hidden = true;
+  const to = $("#g-to").value.trim(), message = $("#g-msg").value.trim(), email = $("#g-email").value.trim(), glang = $("#g-lang").value;
+  if (!to) { say("err.to"); $("#g-to").focus(); return; }
+  if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/.test(email)) { say("err.email"); $("#g-email").focus(); return; }
+  if (!$("#g-terms").checked) { say("err.terms"); return; }
+  if (!selling()) return;
+  // la misma compra (mismos datos) reusa el pedido durante 2 horas: un doble toque no cobra dos veces
+  const sig = JSON.stringify([to, message, email, glang]); let key = null;
+  try { const s = JSON.parse(sessionStorage.getItem("astroinforme.regalo.compra") || "null"); if (s && s.sig === sig && Date.now() - s.at < 2 * 3600 * 1000) key = s.key; } catch (e) { }
+  if (!key) { key = newKey(); try { sessionStorage.setItem("astroinforme.regalo.compra", JSON.stringify({ sig, key, at: Date.now() })); } catch (e) { } }
+  $("#g-pay").disabled = true;
+  let r, res = null;
+  try {
+    r = await fetch(SVC + "orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      provider: "mercadopago", product: "regalo", gift: { to, message, lang: glang }, email, idempotency_key: key,
+      consent: { accepted: true, terms_version: CONFIG.termsVersion || "2026-11-05", disclaimer_version: "2026-11-02" } }) });
+    res = await r.json();
+  } catch (e) { }
+  if (r && r.ok && res && res.checkout_url) { location.href = res.checkout_url; return; }
+  $("#g-pay").disabled = false;
+  if (res && res.already_paid) { view = "back"; q.set("resultado", "ok"); show(); return; }
+  say(res && res.error === "unavailable" ? "err.unavailable" : res && res.error === "gift_to_required" ? "err.to" : res && res.error === "email_invalid" ? "err.email" : "err.generic");
+});
+
+function show() { for (const v of ["buy", "back", "card"]) $("#v-" + v).hidden = v !== view; paint(); }
+async function init() {
+  if (q.get("tarjeta")) {
+    view = "card";
+    try { const r = await fetch(SVC + "gifts/" + encodeURIComponent(q.get("tarjeta").trim().toUpperCase()), { cache: "no-store" }); if (r.ok) cardData = await r.json(); } catch (e) { }
+    if (cardData && LANGS.includes(cardData.lang)) { let saved = null; try { saved = localStorage.getItem("astroinforme.lang"); } catch (e) { } if (!LANGS.includes(saved)) lang = cardData.lang; }
+  } else if (q.get("pedido")) view = "back";
+  else {
+    view = "buy";
+    $("#g-lang").value = lang;
+    try { health = await (await fetch(SVC + "health", { cache: "no-store" })).json(); } catch (e) { }
+  }
+  show();
+}
+init();
+</script>
+</body>
+</html>

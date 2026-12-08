@@ -10,21 +10,24 @@
 import { toMinor } from "./provider.js";
 
 export const PRODUCT_ID = "informe_completo";
+// «Regalá un informe»: mismo precio; quien compra recibe una tarjeta con un código de un uso (ver gift.js).
+export const GIFT_ID = "regalo";
 
 /** Precio esperado de un producto con un proveedor: { amountMinor, currency, productRef } o null. */
 export function expectedPrice(env, provider, product = PRODUCT_ID) {
-  if (product !== PRODUCT_ID) return null;
+  if (product !== PRODUCT_ID && product !== GIFT_ID) return null;
   if (provider === "mercadopago") {
     const a = toMinor(env.PRICE_ARS);
-    return a ? { amountMinor: a, currency: "ARS", productRef: PRODUCT_ID } : null;
+    return a ? { amountMinor: a, currency: "ARS", productRef: product } : null;
   }
+  if (product === GIFT_ID && provider !== "sim") return null; // por ahora, el regalo solo con Mercado Pago
   if (provider === "dodo") {
     const a = toMinor(env.PRICE_USD);
     return a && env.DODO_PRODUCT_ID ? { amountMinor: a, currency: "USD", productRef: env.DODO_PRODUCT_ID } : null;
   }
   if (provider === "sim") {
     const a = toMinor(env.PRICE_USD || "15.00");
-    return { amountMinor: a, currency: "USD", productRef: PRODUCT_ID };
+    return { amountMinor: a, currency: "USD", productRef: product };
   }
   return null;
 }
@@ -33,4 +36,10 @@ export const PRODUCT_TITLE = {
   es: "AsterOrbis — informe digital personalizado de astrología psicológica",
   de: "AsterOrbis — personalisierter digitaler Bericht der psychologischen Astrologie",
   en: "AsterOrbis — personalised digital report in psychological astrology",
+};
+
+export const GIFT_TITLE = {
+  es: "AsterOrbis — regalo: un informe digital personalizado de astrología psicológica",
+  de: "AsterOrbis — Geschenk: ein personalisierter digitaler Bericht der psychologischen Astrologie",
+  en: "AsterOrbis — gift: a personalised digital report in psychological astrology",
 };

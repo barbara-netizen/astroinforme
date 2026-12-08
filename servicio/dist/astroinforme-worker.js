@@ -294,9 +294,24 @@ Do not share this link: anyone who has it can read the report. If something does
 
 B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis` }
 };
-function reportMail(lang, url, days) {
-  const t = TEXTS[lang] || TEXTS.es;
-  return { subject: t.subject, text: t.body(url, days) };
+var GIFTS_FROM_DEFAULT = "2026-12-20";
+function giftLineUrl(env, now = Date.now()) {
+  const from = String(env && env.GIFTS_FROM || GIFTS_FROM_DEFAULT);
+  if (from === "off" || !/^\d{4}-\d{2}-\d{2}$/.test(from) || now < Date.parse(from + "T03:00:00Z")) return null;
+  return `${(env && env.APP_URL || "https://asterorbis.com").replace(/\/$/, "")}/regalo.html`;
+}
+var GIFT_LINE = {
+  es: (u) => `Si te gust\xF3, tambi\xE9n pod\xE9s regalarle un informe a otra persona: ${u}`,
+  de: (u) => `Wenn er dir gefallen hat, kannst du auch jemand anderem einen Bericht schenken: ${u}`,
+  en: (u) => `If you liked it, you can also give a report to someone else: ${u}`
+};
+function reportMail(lang, url, days, giftUrl = null) {
+  const t = TEXTS[lang] || TEXTS.es, g = giftUrl ? `
+
+${(GIFT_LINE[lang] || GIFT_LINE.es)(giftUrl)}` : "";
+  return { subject: t.subject, text: t.body(url, days).replace(/\n\nBárbara Gutiérrez · AsterOrbis$/, `${g}
+
+B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis`) };
 }
 var validEmail = (x) => typeof x === "string" && x.length <= 254 && /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/.test(x.trim());
 var esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -305,7 +320,7 @@ var FULL = {
   de: { subject: (t) => `Dein AsterOrbis-Bericht: ${t}`, intro: "Hier ist dein vollst\xE4ndiger Bericht. \xDCber diesen privaten Link kannst du ihn mit den Illustrationen in AsterOrbis \xF6ffnen und als PDF speichern:", button: "Bericht \xF6ffnen und PDF speichern", days: (d) => `Der Link gilt ${d} Tage; danach wird die gespeicherte Kopie gel\xF6scht. Diese E-Mail bleibt in deinem Postfach.`, warn: "Teile den Link nicht: Wer ihn hat, kann den Bericht lesen.", sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis" },
   en: { subject: (t) => `Your AsterOrbis report: ${t}`, intro: "Here is your full report. You can also open it in AsterOrbis, with the illustrations, and save it as a PDF from this private link:", button: "Open the report and save the PDF", days: (d) => `The link works for ${d} days; after that, the stored copy is deleted. This email stays in your inbox.`, warn: "Do not share the link: anyone who has it can read the report.", sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis" }
 };
-function fullReportMail(lang, report, url, days) {
+function fullReportMail(lang, report, url, days, giftUrl = null) {
   const t = FULL[lang] || FULL.es, title = String(report.title || "").slice(0, 160);
   const secs = (report.sections || []).filter((s) => s && s.body_markdown);
   const paras = (b) => String(b).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -319,6 +334,7 @@ ${secs.map((s) => `<h2 style="font-weight:normal;font-size:21px;line-height:1.3;
 ${paras(s.body_markdown).map((p) => `<p style="margin:0 0 14px;">${esc(p)}</p>`).join("\n")}`).join("\n")}
 <hr style="border:none;border-top:1px solid #c9cdc6;margin:32px 0 16px;">
 <p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc(t.days(days))} ${esc(t.warn)}</p>
+${giftUrl ? `<p style="font-family:Arial,sans-serif;font-size:14px;color:#1c2230;"><a href="${esc(giftUrl)}" style="color:#1f3a5f;">${esc((GIFT_LINE[lang] || GIFT_LINE.es)("").replace(/:\s*$/, ""))}</a></p>` : ""}
 <p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc(t.sign)}</p>
 </div></body></html>`;
   const text = `${title}
@@ -332,7 +348,7 @@ ${paras(s.body_markdown).join("\n\n")}`).join("\n\n\n")}
 
 \u2014
 ${t.days(days)} ${t.warn}
-${t.sign}`;
+${giftUrl ? (GIFT_LINE[lang] || GIFT_LINE.es)(giftUrl) + "\n" : ""}${t.sign}`;
   return { subject: t.subject(title), html, text };
 }
 
@@ -545,6 +561,7 @@ var OrderDO = class {
         }
         return ok({ mail: o.mail || null });
       }
+      if (path === "/gift-buyer") return ok({ email: o.product === "regalo" && o.payment.status === "paid" ? await this.storage.get("email") || null : null });
       if (path === "/check") return ok({ order: publicView(o), attempts: o.generation.attempts, mail: o.mail ? { status: o.mail.status, tries: o.mail.tries } : null, createdAt: o.createdAt, provider: o.provider, paidAt: o.payment.paidAt });
       if (path === "/refund") {
         return ok({ order: publicView(o), internal: { externalId: o.payment.externalId, provider: o.provider }, refundable: o.payment.status === "paid" });
@@ -634,9 +651,9 @@ function anonymize(report, firstName) {
   return r;
 }
 function bankEntry({ id, report, payload, chart, usd, service, model, now = /* @__PURE__ */ new Date() }) {
-  const clean = anonymize(report, payload.person && payload.person.first_name);
-  delete clean.bank_id;
-  const myth = (clean.sections || []).find((s) => s && s.id === "myth");
+  const clean2 = anonymize(report, payload.person && payload.person.first_name);
+  delete clean2.bank_id;
+  const myth = (clean2.sections || []).find((s) => s && s.id === "myth");
   return {
     schema: "asterorbis.bank/v1",
     id,
@@ -650,7 +667,7 @@ function bankEntry({ id, report, payload, chart, usd, service, model, now = /* @
     usd: +(+usd || 0).toFixed(4),
     myth_heading: myth ? myth.heading : null,
     chart,
-    report: clean,
+    report: clean2,
     comments: []
   };
 }
@@ -1858,19 +1875,21 @@ function simCheckoutPage(orderId, amountText) {
 
 // src/payments/catalog.js
 var PRODUCT_ID = "informe_completo";
+var GIFT_ID = "regalo";
 function expectedPrice(env, provider, product = PRODUCT_ID) {
-  if (product !== PRODUCT_ID) return null;
+  if (product !== PRODUCT_ID && product !== GIFT_ID) return null;
   if (provider === "mercadopago") {
     const a = toMinor(env.PRICE_ARS);
-    return a ? { amountMinor: a, currency: "ARS", productRef: PRODUCT_ID } : null;
+    return a ? { amountMinor: a, currency: "ARS", productRef: product } : null;
   }
+  if (product === GIFT_ID && provider !== "sim") return null;
   if (provider === "dodo") {
     const a = toMinor(env.PRICE_USD);
     return a && env.DODO_PRODUCT_ID ? { amountMinor: a, currency: "USD", productRef: env.DODO_PRODUCT_ID } : null;
   }
   if (provider === "sim") {
     const a = toMinor(env.PRICE_USD || "15.00");
-    return { amountMinor: a, currency: "USD", productRef: PRODUCT_ID };
+    return { amountMinor: a, currency: "USD", productRef: product };
   }
   return null;
 }
@@ -1878,6 +1897,11 @@ var PRODUCT_TITLE = {
   es: "AsterOrbis \u2014 informe digital personalizado de astrolog\xEDa psicol\xF3gica",
   de: "AsterOrbis \u2014 personalisierter digitaler Bericht der psychologischen Astrologie",
   en: "AsterOrbis \u2014 personalised digital report in psychological astrology"
+};
+var GIFT_TITLE = {
+  es: "AsterOrbis \u2014 regalo: un informe digital personalizado de astrolog\xEDa psicol\xF3gica",
+  de: "AsterOrbis \u2014 Geschenk: ein personalisierter digitaler Bericht der psychologischen Astrologie",
+  en: "AsterOrbis \u2014 gift: a personalised digital report in psychological astrology"
 };
 
 // src/payments/mercadopago.js
@@ -1914,7 +1938,8 @@ var mercadoPagoProvider = {
   name: "mercadopago",
   enabled: (env) => !!(env.MP_ACCESS_TOKEN && env.MP_WEBHOOK_SECRET),
   async createCheckout(env, order, urls) {
-    const back = (r) => `${urls.appOrigin}/?pedido=${encodeURIComponent(order.id)}&resultado=${r}`;
+    const gift = order.product === GIFT_ID;
+    const back = (r) => `${urls.appOrigin}/${gift ? "regalo.html" : ""}?pedido=${encodeURIComponent(order.id)}&resultado=${r}`;
     const total = money(order.amountMinor);
     const o = await mp(env, "/v1/orders", { method: "POST", headers: { "x-idempotency-key": idempotencyUuid(order.id) }, body: JSON.stringify({
       type: "online",
@@ -1923,7 +1948,7 @@ var mercadoPagoProvider = {
       external_reference: order.id,
       // el enlace vence antes que la carta guardada: no se puede pagar un pedido que ya no se puede generar
       expiration_time: "P2D",
-      items: [{ external_code: order.product, title: PRODUCT_TITLE[order.lang] || PRODUCT_TITLE.es, quantity: 1, unit_price: total }],
+      items: [{ external_code: order.product, title: (gift ? GIFT_TITLE : PRODUCT_TITLE)[order.lang] || (gift ? GIFT_TITLE : PRODUCT_TITLE).es, quantity: 1, unit_price: total }],
       config: { statement_descriptor: "ASTERORBIS", online: { success_url: back("ok"), pending_url: back("pendiente"), failure_url: back("error"), auto_return: "approved" } }
     }) });
     return { url: o.checkout_url, externalCheckoutId: o.id };
@@ -2076,6 +2101,243 @@ function safeEqual(a, b) {
   return d === 0;
 }
 
+// src/gift.js
+var GIFT_PREFIX = "REGALO-";
+var GIFT_MONTHS = 6;
+var GIFT_RE = /^REGALO-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+var GIFT_TO_MAX = 60;
+var GIFT_MESSAGE_MAX = 300;
+var GIFT_THANKS_MAX = 500;
+var ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+var DAY = 86400 * 1e3;
+var clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, max);
+var appUrl = (env) => (env.APP_URL || "https://asterorbis.com").replace(/\/$/, "");
+var esc2 = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function newCode() {
+  const a = crypto.getRandomValues(new Uint8Array(8));
+  const ch = [...a].map((b) => ALPHA[b % ALPHA.length]).join("");
+  return `${GIFT_PREFIX}${ch.slice(0, 4)}-${ch.slice(4)}`;
+}
+function giftExpiry(from = Date.now()) {
+  const d = new Date(from), day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + GIFT_MONTHS);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  d.setUTCHours(23, 59, 59, 0);
+  return d.getTime();
+}
+var ttlFor = (exp) => Math.max(60, Math.ceil((exp - Date.now() + 60 * DAY) / 1e3));
+function normalizeGift(g, fallbackLang = "es") {
+  if (!g || typeof g !== "object") return { error: "gift_invalid" };
+  const to = clean(g.to, GIFT_TO_MAX), message = clean(g.message, GIFT_MESSAGE_MAX);
+  if (!to) return { error: "gift_to_required" };
+  const lang = ["es", "de", "en"].includes(g.lang) ? g.lang : fallbackLang;
+  return { gift: { to, message, lang } };
+}
+async function issueGift(env, orderId, gift, buyer, now = Date.now()) {
+  const kv = env.ASTRO_KV;
+  const prev = await kv.get("giftorder:" + orderId);
+  if (prev) return prev;
+  let code = newCode();
+  for (let i = 0; i < 4 && await kv.get("gift:" + code); i++) code = newCode();
+  const exp = giftExpiry(now);
+  const rec = {
+    order: orderId,
+    to: clean(gift && gift.to, GIFT_TO_MAX),
+    message: clean(gift && gift.message, GIFT_MESSAGE_MAX),
+    lang: gift && gift.lang || "es",
+    buyer: buyer || null,
+    exp,
+    createdAt: new Date(now).toISOString(),
+    used: false
+  };
+  await kv.put("gift:" + code, JSON.stringify(rec), { expirationTtl: ttlFor(exp) });
+  await kv.put("giftorder:" + orderId, code, { expirationTtl: ttlFor(exp) });
+  return code;
+}
+async function getGift(env, code) {
+  if (!env.ASTRO_KV || !GIFT_RE.test(code || "")) return null;
+  try {
+    return JSON.parse(await env.ASTRO_KV.get("gift:" + code) || "null");
+  } catch (e) {
+    return null;
+  }
+}
+async function resolveGift(env, code) {
+  const g = await getGift(env, code);
+  if (!g) return null;
+  if (g.revoked) return { error: "gift_revoked", status: 403 };
+  if (!g.used && Date.now() > g.exp) return { error: "gift_expired", status: 403 };
+  return { limit: 1, kind: "gift" };
+}
+async function giftView(env, code) {
+  const g = await getGift(env, code);
+  if (!g) return null;
+  return {
+    to: g.to,
+    message: g.used ? "" : g.message,
+    lang: g.lang,
+    expires_at: new Date(g.exp).toISOString(),
+    used: !!g.used,
+    expired: !g.used && Date.now() > g.exp,
+    revoked: !!g.revoked
+  };
+}
+async function revokeGiftOrder(env, orderId) {
+  if (!env.ASTRO_KV) return;
+  const code = await env.ASTRO_KV.get("giftorder:" + orderId);
+  if (!code) return;
+  const g = await getGift(env, code);
+  if (!g || g.used || g.revoked) return;
+  g.revoked = true;
+  g.buyer = null;
+  g.message = "";
+  await env.ASTRO_KV.put("gift:" + code, JSON.stringify(g), { expirationTtl: ttlFor(g.exp) });
+}
+var fmtDate = (ms, lang) => new Date(ms).toLocaleDateString({ es: "es-AR", de: "de-DE", en: "en-GB" }[lang] || "es-AR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Argentina/Buenos_Aires" });
+var CARD = {
+  es: {
+    subject: (to) => `Tu regalo de AsterOrbis para ${to}`,
+    hello: "Gracias por regalar AsterOrbis. Esta es la tarjeta que va a recibir:",
+    share: "Mandale este enlace por correo, mensaje o como prefieras. Al abrirlo va a ver la tarjeta y un bot\xF3n para pedir su informe con el c\xF3digo ya cargado:",
+    button: "Ver la tarjeta",
+    codeLine: (c, d) => `C\xF3digo: ${c} \xB7 vale hasta el ${d} y sirve para un informe.`,
+    refund: "Si te arrepent\xEDs, pod\xE9s pedir la devoluci\xF3n dentro de los 10 d\xEDas corridos desde la compra, mientras el c\xF3digo no se haya usado. Despu\xE9s de ese plazo, o una vez usado, no hay reembolso. Si el informe no llega o sale con un error de la app, se vuelve a generar o se devuelve el dinero.",
+    notice: "Cuando use el regalo y reciba su informe, te aviso por correo. No vas a recibir sus datos de nacimiento ni su correo.",
+    dedLabel: "Dedicatoria",
+    sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis"
+  },
+  de: {
+    subject: (to) => `Dein AsterOrbis-Geschenk f\xFCr ${to}`,
+    hello: "Danke, dass du AsterOrbis verschenkst. Diese Karte wird die beschenkte Person erhalten:",
+    share: "Schick ihr diesen Link per E-Mail, Nachricht oder wie du m\xF6chtest. Beim \xD6ffnen sieht sie die Karte und einen Knopf, um ihren Bericht mit dem bereits eingetragenen Code anzufordern:",
+    button: "Karte ansehen",
+    codeLine: (c, d) => `Code: ${c} \xB7 g\xFCltig bis ${d}, f\xFCr einen Bericht.`,
+    refund: "Du kannst innerhalb von 10 Kalendertagen ab dem Kauf eine R\xFCckerstattung verlangen, solange der Code nicht benutzt wurde. Danach oder nach der Nutzung gibt es keine R\xFCckerstattung. Kommt der Bericht nicht an oder entsteht er durch einen Fehler der App fehlerhaft, wird er neu erstellt oder das Geld erstattet.",
+    notice: "Wenn das Geschenk eingel\xF6st ist und der Bericht angekommen ist, sage ich dir per E-Mail Bescheid. Geburtsdaten und E-Mail-Adresse der beschenkten Person erh\xE4ltst du nicht.",
+    dedLabel: "Widmung",
+    sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis"
+  },
+  en: {
+    subject: (to) => `Your AsterOrbis gift for ${to}`,
+    hello: "Thank you for giving AsterOrbis. This is the card they will receive:",
+    share: "Send them this link by email, message or however you like. When they open it they will see the card and a button to request their report with the code already filled in:",
+    button: "View the card",
+    codeLine: (c, d) => `Code: ${c} \xB7 valid until ${d}, for one report.`,
+    refund: "You can ask for a refund within 10 calendar days of purchase, as long as the code has not been used. After that, or once it has been used, there is no refund. If the report does not arrive or comes out wrong because of an app error, it is generated again or the money is refunded.",
+    notice: "When they use the gift and receive their report, I will let you know by email. You will not receive their birth data or their email address.",
+    dedLabel: "Dedication",
+    sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis"
+  }
+};
+function giftCardMail(env, code, g) {
+  const t = CARD[g.lang] || CARD.es, base2 = appUrl(env);
+  const card = `${base2}/regalo.html?tarjeta=${encodeURIComponent(code)}`, img = `${base2}/assets/02-marca-guardian-del-universo.jpg`;
+  const until = fmtDate(g.exp, g.lang);
+  const html = `<!doctype html><html lang="${esc2(g.lang)}"><body style="margin:0;background:#f4efe3;">
+<div style="max-width:620px;margin:0 auto;padding:28px 22px;font-family:Georgia,'Times New Roman',serif;color:#1c2230;line-height:1.6;font-size:17px;">
+<p style="font-family:Arial,sans-serif;font-size:13px;letter-spacing:0.12em;color:#5d6573;margin:0 0 18px;">ASTERORBIS</p>
+<p style="font-family:Arial,sans-serif;font-size:15px;color:#3a4150;">${esc2(t.hello)}</p>
+<div style="background:#ffffff;border:1px solid #c9cdc6;margin:18px 0 22px;">
+<img src="${esc2(img)}" width="576" alt="B\xE1rbara Guti\xE9rrez, \xABEl guardi\xE1n del universo\xBB" style="display:block;width:100%;height:auto;border:0;">
+<div style="padding:18px 20px 22px;">
+<p style="font-size:24px;margin:0 0 10px;">${esc2(g.to)}</p>
+${g.message ? `<p style="font-style:italic;margin:0;white-space:pre-line;">${esc2(g.message)}</p>` : ""}
+</div></div>
+<p style="font-family:Arial,sans-serif;font-size:15px;color:#3a4150;">${esc2(t.share)}</p>
+<p style="margin:14px 0 6px;"><a href="${esc2(card)}" style="display:inline-block;background:#1f3a5f;color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:15px;padding:12px 20px;border-radius:999px;">${esc2(t.button)}</a></p>
+<p style="font-family:Arial,sans-serif;font-size:13px;color:#3a4150;word-break:break-all;margin:6px 0 18px;">${esc2(card)}</p>
+<p style="font-family:Arial,sans-serif;font-size:14px;color:#1c2230;">${esc2(t.codeLine(code, until))}</p>
+<hr style="border:none;border-top:1px solid #c9cdc6;margin:24px 0 14px;">
+<p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc2(t.notice)}</p>
+<p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc2(t.refund)}</p>
+<p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc2(t.sign)}</p>
+</div></body></html>`;
+  const text = `${t.hello}
+
+${g.to}${g.message ? `
+
+${t.dedLabel}:
+${g.message}` : ""}
+
+${t.share}
+${card}
+
+${t.codeLine(code, until)}
+
+\u2014
+${t.notice}
+
+${t.refund}
+
+${t.sign}`;
+  return { subject: t.subject(g.to), html, text };
+}
+var THANKS = {
+  es: {
+    subject: (to) => `${to} ya us\xF3 tu regalo de AsterOrbis`,
+    used: (to) => `${to} us\xF3 el c\xF3digo de regalo y ya recibi\xF3 su informe.`,
+    words: "Te dej\xF3 estas palabras:",
+    none: "Gracias por regalar AsterOrbis.",
+    sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis"
+  },
+  de: {
+    subject: (to) => `${to} hat dein AsterOrbis-Geschenk eingel\xF6st`,
+    used: (to) => `${to} hat den Geschenkcode eingel\xF6st und den Bericht erhalten.`,
+    words: "Dazu diese Worte f\xFCr dich:",
+    none: "Danke, dass du AsterOrbis verschenkt hast.",
+    sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis"
+  },
+  en: {
+    subject: (to) => `${to} has used your AsterOrbis gift`,
+    used: (to) => `${to} used the gift code and has received their report.`,
+    words: "They left you these words:",
+    none: "Thank you for giving AsterOrbis.",
+    sign: "B\xE1rbara Guti\xE9rrez \xB7 AsterOrbis"
+  }
+};
+async function giftRedeemed(env, code, thanks) {
+  const g = await getGift(env, code);
+  if (!g || g.used) return false;
+  const words = clean(thanks, GIFT_THANKS_MAX);
+  if (g.buyer) {
+    const t = THANKS[g.lang] || THANKS.es;
+    const text = `${t.used(g.to)}
+
+${words ? `${t.words}
+
+\xAB${words}\xBB
+
+${t.none}` : t.none}
+
+${t.sign}`;
+    await sendMail(env, { to: g.buyer, subject: t.subject(g.to), text, key: `gift-used-${code}` }).catch(() => false);
+  }
+  if (env.ADMIN_EMAIL) {
+    await sendMail(env, {
+      to: env.ADMIN_EMAIL,
+      subject: `AsterOrbis: regalo canjeado (${code})`,
+      text: `Se canje\xF3 un c\xF3digo de regalo y el informe se entreg\xF3.
+
+C\xF3digo: ${code}
+Pedido de compra: ${g.order}
+Comprado: ${g.createdAt}
+Venc\xEDa: ${new Date(g.exp).toISOString()}
+Con palabras para quien regal\xF3: ${words ? "s\xED" : "no"}
+
+Sin datos de las personas.`,
+      key: `gift-admin-${code}`
+    }).catch(() => false);
+  }
+  g.used = true;
+  g.usedAt = (/* @__PURE__ */ new Date()).toISOString();
+  g.buyer = null;
+  g.message = "";
+  await env.ASTRO_KV.put("gift:" + code, JSON.stringify(g), { expirationTtl: ttlFor(g.exp) });
+  return true;
+}
+
 // src/orders.js
 var ORDER_CODE_PREFIX = "ORDER:";
 var TERMS_VERSIONS = ["2026-11-04", "2026-11-05"];
@@ -2146,11 +2408,26 @@ async function notifyOrderGeneration(env, orderId, jobId, outcome) {
 async function deliverMail(env, orderId) {
   const stub = orderStub(env, orderId), p = await call(stub, "mail-prepare", {});
   if (p.skip || !p.email) return false;
+  const giftCode = env.ASTRO_KV ? await env.ASTRO_KV.get("giftorder:" + orderId) : null;
+  if (giftCode) {
+    const g = await getGift(env, giftCode);
+    const ok4 = !!g && !g.revoked && await sendMail(env, { to: p.email, ...giftCardMail(env, giftCode, g), key: `${orderId}-${p.tries}` });
+    await call(stub, "mail-result", { ok: ok4 });
+    return ok4;
+  }
   const url = `${(env.APP_URL || "https://asterorbis.com").replace(/\/$/, "")}/?pedido=${orderId}#k=${p.token}`;
-  const m = reportMail(p.lang, url, Math.round(RETAIN_MS / (24 * HOUR)));
+  const m = reportMail(p.lang, url, Math.round(RETAIN_MS / (24 * HOUR)), giftLineUrl(env));
   const sent = await sendMail(env, { to: p.email, subject: m.subject, text: m.text, key: `${orderId}-${p.tries}` });
   await call(stub, "mail-result", { ok: sent });
   return sent;
+}
+async function deliverGift(env, orderId, jobId, payload) {
+  const stub = orderStub(env, orderId);
+  const email = (await call(stub, "gift-buyer", {})).email || null;
+  await issueGift(env, orderId, payload && payload.gift, email);
+  await call(stub, "generation", { jobId, outcome: "delivered" });
+  await clearException(env, orderId);
+  await deliverMail(env, orderId);
 }
 async function alertAdmin(env, orderId, reason) {
   if (!env.ADMIN_EMAIL || !env.ASTRO_KV) return;
@@ -2200,7 +2477,22 @@ async function runControls(env, now = Date.now()) {
       continue;
     }
     if (pay !== "paid") continue;
-    if (gen === "failed") {
+    if (gen === "failed" && st.order.product === GIFT_ID) {
+      if (st.attempts < MAX_GENERATIONS) {
+        const r = await call(orderStub(env, id), "retry", {});
+        if (r.status === 200) {
+          try {
+            await deliverGift(env, id, r.jobId, r.payload);
+            out.retried++;
+          } catch (e) {
+            await call(orderStub(env, id), "generation", { jobId: r.jobId, outcome: "gift_error" });
+          }
+        }
+      } else {
+        await alertAdmin(env, id, "gift_failed");
+        out.alerts++;
+      }
+    } else if (gen === "failed") {
       if (st.attempts < MAX_GENERATIONS) {
         const r = await call(orderStub(env, id), "retry", {});
         if (r.status === 200) {
@@ -2231,8 +2523,40 @@ async function runControls(env, now = Date.now()) {
       out.alerts++;
     }
   }
+  await capAlert(env, now);
   await dailySummary(env, now, list.keys.length);
   return out;
+}
+async function capAlert(env, now) {
+  if (!env.ADMIN_EMAIL || !env.ASTRO_KV) return;
+  const cap = +(env.MONTHLY_USD_LIMIT || 15);
+  if (!(cap > 0)) return;
+  const d = new Date(now), mk = monthKey(d), ym = mk.slice(6);
+  const month = await kvGetJSON(env.ASTRO_KV, mk, { reports: 0, usd: 0, failed: 0 });
+  const pct = Math.max(1, Math.min(99, +(env.CAP_ALERT_PCT || 80)));
+  const level = month.usd >= cap ? "100" : month.usd >= cap * pct / 100 ? String(pct) : null;
+  if (!level) return;
+  const key = `capalert:${ym}:${level}`;
+  if (await env.ASTRO_KV.get(key)) return;
+  const sales = await kvGetJSON(env.ASTRO_KV, "salesmonth:" + ym, { n: 0, ARS: 0, USD: 0 });
+  const per = month.reports > 0 ? month.usd / month.reports : 1.3;
+  const left = Math.max(0, Math.floor((cap - month.usd) / per));
+  const usd = (v) => "US$ " + (Math.round(v * 100) / 100).toFixed(2);
+  const ars = (minor) => "$ " + Math.round(minor / 100).toLocaleString("es-AR");
+  const full = level === "100";
+  const lines = [
+    `Gasto en la API este mes: ${usd(month.usd)} de un tope de ${usd(cap)} (${Math.round(month.usd / cap * 100)} %).`,
+    `Informes generados este mes: ${month.reports} (ventas y c\xF3digos de regalo). Costo promedio: ${usd(per)} por informe.`,
+    full ? "La app ya no ofrece la compra ni genera informes hasta el mes pr\xF3ximo, salvo que subas el tope." : `Quedan para unos ${left} informes antes del tope.`,
+    "",
+    `Ventas cobradas este mes: ${sales.n}` + (sales.n ? ` (${[sales.ARS ? ars(sales.ARS) : "", sales.USD ? usd(sales.USD / 100) : ""].filter(Boolean).join(" + ")}). Montos brutos, antes de comisiones y sin descontar reembolsos.` : "."),
+    "",
+    "Para seguir vendiendo este mes: comprar cr\xE9dito en la Consola de Claude (sin recarga autom\xE1tica) y subir MONTHLY_USD_LIMIT en Cloudflare.",
+    `Como referencia, US$ 20 de cr\xE9dito alcanzan para unos ${Math.floor(20 / per)} informes.`
+  ];
+  const subject = full ? "AsterOrbis: se alcanz\xF3 el tope mensual de gasto" : `AsterOrbis: el gasto del mes lleg\xF3 al ${level} % del tope`;
+  const ok4 = await sendMail(env, { to: env.ADMIN_EMAIL, subject, text: lines.join("\n"), key });
+  if (ok4) await env.ASTRO_KV.put(key, "1", { expirationTtl: 40 * 86400 });
 }
 async function dailySummary(env, now, open) {
   const d = new Date(now), day = d.toISOString().slice(0, 10), key = "summary:" + day;
@@ -2279,8 +2603,15 @@ async function createOrder(request, env, cors) {
   if (!mailEnabled(env) || !await generationAvailable(env)) return json({ error: "unavailable" }, 503, cors);
   const idem = normalizeRequestId(b.idempotency_key);
   if (!idem) return json({ error: "bad_request" }, 400, cors);
-  const norm = normalizePayload(b.payload);
-  if (!norm.ok) return json({ error: norm.error }, 400, cors);
+  let norm;
+  if (product === GIFT_ID) {
+    const g = normalizeGift(b.gift);
+    if (g.error) return json({ error: g.error }, 400, cors);
+    norm = { ok: true, payload: { gift: g.gift, request: { report_language: g.gift.lang } } };
+  } else {
+    norm = normalizePayload(b.payload);
+    if (!norm.ok) return json({ error: norm.error }, 400, cors);
+  }
   const claimStub = env.ORDERS.get(env.ORDERS.idFromName("idem:" + idem));
   const claim = await call(claimStub, "claim", { id: "ord-" + randHex(16), token: randHex(24) });
   const id = claim.id, token = claim.token;
@@ -2357,15 +2688,33 @@ async function applyPayment(env, eventId, tx, name) {
   if (r.status === 404) return r;
   if (r.exception) await flagException(env, tx.orderId, r.exception);
   if (r.action === "start") {
+    if (env.ASTRO_KV) {
+      const sk = "salesmonth:" + monthKey().slice(6), sm = await kvGetJSON(env.ASTRO_KV, sk, { n: 0, ARS: 0, USD: 0 });
+      sm.n++;
+      if (tx.currency === "ARS" || tx.currency === "USD") sm[tx.currency] += tx.amountMinor;
+      await env.ASTRO_KV.put(sk, JSON.stringify(sm), { expirationTtl: 400 * 86400 }).catch(() => {
+      });
+    }
     if (env.ASTRO_KV) await env.ASTRO_KV.put("sale:" + tx.orderId, JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), minor: tx.amountMinor, currency: tx.currency, provider: name, external: tx.externalId }), { expirationTtl: 60 * 86400 }).catch(() => {
     });
-    try {
-      await startOrderJob(env, tx.orderId, r.jobId, r.payload, r.internal && r.internal.externalId);
-    } catch (e) {
-      await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "start_error" });
-      await flagException(env, tx.orderId, "generation_failed");
+    if (r.order && r.order.product === GIFT_ID) {
+      try {
+        await deliverGift(env, tx.orderId, r.jobId, r.payload);
+      } catch (e) {
+        await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "gift_error" });
+        await flagException(env, tx.orderId, "gift_failed");
+      }
+    } else {
+      try {
+        await startOrderJob(env, tx.orderId, r.jobId, r.payload, r.internal && r.internal.externalId);
+      } catch (e) {
+        await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "start_error" });
+        await flagException(env, tx.orderId, "generation_failed");
+      }
     }
   }
+  if (r.order && r.order.product === GIFT_ID && r.order.payment_status === "refunded") await revokeGiftOrder(env, tx.orderId).catch(() => {
+  });
   return r;
 }
 async function simRoute(request, env, url) {
@@ -2379,7 +2728,9 @@ async function simRoute(request, env, url) {
   if (m[1] === "pay" && request.method === "POST") {
     const form = await request.formData().catch(() => null);
     const result = form && form.get("result") === "paid" ? "paid" : "failed";
-    const raw = JSON.stringify({ event_id: "simev_" + randHex(8), payment: { id: "simpay_" + id, order_id: id, status: result, amount_minor: price.amountMinor, currency: price.currency, product: PRODUCT_ID } });
+    const st = await call(orderStub(env, id), "check", {});
+    const product = st.order && st.order.product || PRODUCT_ID;
+    const raw = JSON.stringify({ event_id: "simev_" + randHex(8), payment: { id: "simpay_" + id, order_id: id, status: result, amount_minor: price.amountMinor, currency: price.currency, product } });
     const req = new Request(url.origin + "/webhooks/sim", { method: "POST", headers: { [SIM_SIGNATURE_HEADER]: await simSign(env.SIM_WEBHOOK_SECRET, raw) } });
     await handleWebhook(req, env, "sim", raw);
     return new Response(`<!doctype html><meta charset="utf-8"><p>Pago simulado: ${result}. Volv\xE9 a AsterOrbis.</p>`, { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -2425,7 +2776,7 @@ async function routeOrders(request, env, cors, url) {
 }
 
 // src/worker.js
-var SERVICE_VERSION = "2.6.3";
+var SERVICE_VERSION = "2.7.0";
 var DEFAULT_MODEL = "claude-opus-5-5";
 var DEFAULT_ORIGINS = "https://asterorbis.com,https://www.asterorbis.com,https://barbara-netizen.github.io";
 var PRICES = {
@@ -2485,6 +2836,7 @@ async function resolveCode(env, code) {
   if (!code || code.startsWith("ORDER:")) return null;
   const codes = await allCodes(env);
   if (code in codes) return { limit: codes[code], kind: "code" };
+  if (GIFT_RE.test(code)) return resolveGift(env, code);
   if (env.GUMROAD_PRODUCT_ID && LICENSE_RE.test(code)) return verifyLicense(env, code);
   return null;
 }
@@ -2960,7 +3312,8 @@ async function admit(request, env, cors, { requireCode, cap, incoming }) {
   }
   const ne = incoming && typeof incoming.notify_email === "string" ? incoming.notify_email.trim() : "";
   const notifyEmail = ne && validEmail(ne) && codeKind !== "order" && mailEnabled(env) ? ne : null;
-  return { job: { payload, fp, token, codeKind, order, requestId, useCode, code: useCode ? code : null, limit, mk, vKey, vUsed, dKey, dUsed, notifyEmail } };
+  const giftThanks = codeKind === "gift" && incoming && typeof incoming.gift_thanks === "string" ? incoming.gift_thanks.trim().slice(0, GIFT_THANKS_MAX) || null : null;
+  return { job: { payload, fp, token, codeKind, order, requestId, useCode, code: useCode ? code : null, limit, mk, vKey, vUsed, dKey, dUsed, notifyEmail, giftThanks } };
 }
 async function finalizeJob(env, job, spent, result, error, extra = {}) {
   const kv = env.ASTRO_KV;
@@ -3044,6 +3397,8 @@ async function finalizeJob(env, job, spent, result, error, extra = {}) {
   });
   if (job.codeKind === "order") await notifyOrderGeneration(env, job.orderId, requestId, outcome).catch(() => {
   });
+  if (job.codeKind === "gift" && outcome === "delivered") await giftRedeemed(env, job.code, job.giftThanks).catch(() => {
+  });
   return out;
 }
 var LINK_TTL = 7 * 86400;
@@ -3057,7 +3412,7 @@ async function mailReportLink(env, job, report, waits = MAIL_WAITS_MS) {
   const payload = { ...job.payload, person: { first_name: null } };
   await env.ASTRO_KV.put("lnk:" + id, JSON.stringify({ keyHash: await sha256Hex(key), report, payload, at: (/* @__PURE__ */ new Date()).toISOString() }), { expirationTtl: LINK_TTL });
   const url = `${(env.APP_URL || "https://asterorbis.com").replace(/\/$/, "")}/?informe=${id}#k=${key}`;
-  const m = fullReportMail(job.payload.request.report_language, report, url, LINK_DAYS);
+  const m = fullReportMail(job.payload.request.report_language, report, url, LINK_DAYS, job.codeKind === "gift" ? null : giftLineUrl(env));
   let r = { ok: false, status: null }, tries = 0;
   while (tries < MAIL_TRIES) {
     tries++;
@@ -3154,6 +3509,8 @@ var worker_default = {
         mode: serviceMode(env),
         // proveedores de pago configurados (solo los nombres; en modo "paid")
         payments: serviceMode(env) === "paid" ? providerNames().filter((n) => getProvider(env, n)) : [],
+        // precios públicos (variables de Cloudflare), para mostrarlos en la app antes de pagar; solo en modo "paid"
+        prices: serviceMode(env) === "paid" ? { ARS: env.PRICE_ARS || null, USD: env.PRICE_USD || null } : null,
         // «ledger»: cupo por código con reserva atómica (servicio 1.7, Durable Object CODE_LEDGER)
         ledger: !!env.CODE_LEDGER,
         // «available»: si hoy se puede pedir un informe (sin revelar el gasto)
@@ -3171,6 +3528,11 @@ var worker_default = {
     if (url.pathname === "/orders" || url.pathname.startsWith("/orders/")) {
       const r = await routeOrders(request, env, cors, url);
       if (r) return r;
+    }
+    if (request.method === "GET" && url.pathname.startsWith("/gifts/")) {
+      const code2 = decodeURIComponent(url.pathname.slice(7)).trim().toUpperCase();
+      const v = GIFT_RE.test(code2) ? await giftView(env, code2) : null;
+      return v ? json2(v, 200, { ...cors, "cache-control": "no-store" }) : json2({ error: "not_found" }, 404, cors);
     }
     if (request.method === "GET" && url.pathname.startsWith("/links/")) {
       if (!env.ASTRO_KV) return json2({ error: "not_configured" }, 503, cors);
