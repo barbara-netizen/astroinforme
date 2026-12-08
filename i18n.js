@@ -382,6 +382,7 @@ const UI = {
   "buy.prices.label": ["Precio del informe", "Preis des Berichts", "Price of the report"],
   "buy.prices.ar": ["{p} en Argentina, con Mercado Pago", "{p} in Argentinien, mit Mercado Pago", "{p} in Argentina, with Mercado Pago"],
   "buy.prices.world": ["{p} en el resto del mundo", "{p} im Rest der Welt", "{p} in the rest of the world"],
+  "buy.prices.later": ["La venta abre próximamente.", "Der Verkauf startet demnächst.", "Sales open soon."],
   "buy.prices.soon": ["(próximamente)", "(demnächst)", "(coming soon)"],
   "buy.mp": ["Comprar en pesos (Mercado Pago)", "In Pesos kaufen (Mercado Pago)", "Buy in pesos (Mercado Pago)"],
   "buy.dodo": ["Comprar con tarjeta internacional", "Mit internationaler Karte kaufen", "Buy with an international card"],
