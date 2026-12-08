@@ -37,7 +37,7 @@ Garantías probadas (`test/orders.test.mjs`, `test/payments.test.mjs`):
 - El enlace abre informe, rueda y PDF en cualquier aparato durante 7 días. Después se borran carta, correo e informe. Sin fecha, hora ni lugar, esos datos no aparecen en esa vista.
 - Cada 15 minutos, `runControls` concilia pagos con Mercado Pago, reintenta hasta 3 generaciones y 5 correos, y avisa a `ADMIN_EMAIL` lo que no pudo resolver. A partir de las 12:00 UTC manda un resumen diario sin datos personales.
 - El resumen diario lista una vez cada venta para facturar: fecha, importe, proveedor y número de pago.
-- Primer proveedor: Mercado Pago (`PRICE_ARS` = `14500.00`). Dodo se suma cuando esté aprobado.
+- Primer proveedor: Mercado Pago (`PRICE_ARS` = `25000.00`, cambiado el 8-dic). Dodo se suma cuando esté aprobado.
 - Dodo todavía no concilia: falta confirmar cómo buscar un pago por pedido.
 - Un intento de compra se reparte en un Durable Object por clave: dos toques simultáneos dan un solo pedido. Si ya está pagado, no se abre otro pago.
 
@@ -60,7 +60,8 @@ Con `ADMIN_TOKEN` configurado (cabecera `Authorization: Bearer <token>`):
 | Variable | Tipo | Para qué |
 |---|---|---|
 | `SERVICE_MODE` | variable | `pilot` / `paid` / `disabled` |
-| `PRICE_ARS` | variable | precio para Mercado Pago: `14500.00` (decidido el 4-nov) |
+| `PRICE_ARS` | variable | precio para Mercado Pago: `25000.00` (decidido el 8-dic; antes `14500.00`) |
+| `PRICE_USD` | variable | precio internacional para Dodo: `30.00` (decidido el 8-dic; Dodo sin activar) |
 | `PRICE_USD` | variable | precio para Dodo: `10.00` (decidido el 4-nov). Europa: € 8, falta adaptar `catalog.js` según lo que confirme Dodo |
 | `ADMIN_TOKEN` | secreto | acceso a `/admin/` |
 | `MP_ACCESS_TOKEN` | secreto | Mercado Pago (de prueba: `TEST-…`) |
