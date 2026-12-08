@@ -712,6 +712,8 @@ export default {
         mode: serviceMode(env),
         // proveedores de pago configurados (solo los nombres; en modo "paid")
         payments: serviceMode(env) === "paid" ? providerNames().filter((n) => getProvider(env, n)) : [],
+        // precios públicos (variables de Cloudflare), para mostrarlos en la app antes de pagar; solo en modo "paid"
+        prices: serviceMode(env) === "paid" ? { ARS: env.PRICE_ARS || null, USD: env.PRICE_USD || null } : null,
         // «ledger»: cupo por código con reserva atómica (servicio 1.7, Durable Object CODE_LEDGER)
         ledger: !!env.CODE_LEDGER,
         // «available»: si hoy se puede pedir un informe (sin revelar el gasto)
