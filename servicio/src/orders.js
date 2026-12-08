@@ -13,13 +13,14 @@
 
 import { normalizePayload, normalizeRequestId } from "./validate.js";
 import { getProvider, safeEqual } from "./payments/provider.js";
-import { expectedPrice, PRODUCT_ID } from "./payments/catalog.js";
+import { expectedPrice, PRODUCT_ID, GIFT_ID } from "./payments/catalog.js";
+import { normalizeGift, issueGift, getGift, giftCardMail, revokeGiftOrder } from "./gift.js";
 import { simProvider, simSign, simCheckoutPage, SIM_SIGNATURE_HEADER } from "./payments/sim.js";
 import { sha256Hex } from "./order.js";
 import { ledger } from "./ledger.js";
 import { payloadFingerprint, serviceMode, monthKey, kvGetJSON, generationAvailable } from "./worker.js";
 import { RETAIN_MS, MAX_MAIL_TRIES } from "./order.js";
-import { sendMail, reportMail, mailEnabled, validEmail } from "./mail.js";
+import { sendMail, reportMail, mailEnabled, validEmail, giftLineUrl } from "./mail.js";
 
 export const ORDER_CODE_PREFIX = "ORDER:";
 export const TERMS_VERSIONS = ["2026-11-04", "2026-11-05"]; // versiones de términos aceptables; se actualiza al publicar los términos
@@ -74,11 +75,28 @@ export async function notifyOrderGeneration(env, orderId, jobId, outcome) {
 export async function deliverMail(env, orderId) {
   const stub = orderStub(env, orderId), p = await call(stub, "mail-prepare", {});
   if (p.skip || !p.email) return false;
+  const giftCode = env.ASTRO_KV ? await env.ASTRO_KV.get("giftorder:" + orderId) : null;
+  if (giftCode) {
+    const g = await getGift(env, giftCode);
+    const ok = !!g && !g.revoked && (await sendMail(env, { to: p.email, ...giftCardMail(env, giftCode, g), key: `${orderId}-${p.tries}` }));
+    await call(stub, "mail-result", { ok });
+    return ok;
+  }
   const url = `${(env.APP_URL || "https://asterorbis.com").replace(/\/$/, "")}/?pedido=${orderId}#k=${p.token}`;
-  const m = reportMail(p.lang, url, Math.round(RETAIN_MS / (24 * HOUR)));
+  const m = reportMail(p.lang, url, Math.round(RETAIN_MS / (24 * HOUR)), giftLineUrl(env));
   const sent = await sendMail(env, { to: p.email, subject: m.subject, text: m.text, key: `${orderId}-${p.tries}` });
   await call(stub, "mail-result", { ok: sent });
   return sent;
+}
+
+/** Pedido de regalo pagado: emite el código (una vez), marca el pedido como entregado y manda la tarjeta. */
+async function deliverGift(env, orderId, jobId, payload) {
+  const stub = orderStub(env, orderId);
+  const email = (await call(stub, "gift-buyer", {})).email || null;
+  await issueGift(env, orderId, payload && payload.gift, email);
+  await call(stub, "generation", { jobId, outcome: "delivered" });
+  await clearException(env, orderId);
+  await deliverMail(env, orderId);
 }
 
 /** Aviso a Bárbara, una vez por pedido y motivo cada 24 h. Sin datos de la persona. */
@@ -112,7 +130,12 @@ export async function runControls(env, now = Date.now()) {
     const pay = st.order.payment_status, gen = st.order.generation_status;
     if (["cancelled", "failed", "refunded", "mismatch"].includes(pay)) { if (pay === "mismatch") { await alertAdmin(env, id, "payment_mismatch"); out.alerts++; } await env.ASTRO_KV.delete(name); continue; }
     if (pay !== "paid") continue;
-    if (gen === "failed") {
+    if (gen === "failed" && st.order.product === GIFT_ID) {
+      if (st.attempts < MAX_GENERATIONS) {
+        const r = await call(orderStub(env, id), "retry", {});
+        if (r.status === 200) { try { await deliverGift(env, id, r.jobId, r.payload); out.retried++; } catch (e) { await call(orderStub(env, id), "generation", { jobId: r.jobId, outcome: "gift_error" }); } }
+      } else { await alertAdmin(env, id, "gift_failed"); out.alerts++; }
+    } else if (gen === "failed") {
       if (st.attempts < MAX_GENERATIONS) {
         const r = await call(orderStub(env, id), "retry", {});
         if (r.status === 200) { await startOrderJob(env, id, r.jobId, r.payload, null); await clearException(env, id); out.retried++; }
@@ -196,8 +219,16 @@ async function createOrder(request, env, cors) {
   if (!mailEnabled(env) || !(await generationAvailable(env))) return json({ error: "unavailable" }, 503, cors);
   const idem = normalizeRequestId(b.idempotency_key);
   if (!idem) return json({ error: "bad_request" }, 400, cors);
-  const norm = normalizePayload(b.payload);
-  if (!norm.ok) return json({ error: norm.error }, 400, cors);
+  // regalo: no lleva carta; lleva para quién es, la dedicatoria y el idioma de la tarjeta
+  let norm;
+  if (product === GIFT_ID) {
+    const g = normalizeGift(b.gift);
+    if (g.error) return json({ error: g.error }, 400, cors);
+    norm = { ok: true, payload: { gift: g.gift, request: { report_language: g.gift.lang } } };
+  } else {
+    norm = normalizePayload(b.payload);
+    if (!norm.ok) return json({ error: norm.error }, 400, cors);
+  }
 
   // idempotencia atómica: un objeto por clave reparte un solo pedido, aunque lleguen dos intentos a la vez
   const claimStub = env.ORDERS.get(env.ORDERS.idFromName("idem:" + idem));
@@ -273,9 +304,16 @@ async function applyPayment(env, eventId, tx, name) {
       await env.ASTRO_KV.put(sk, JSON.stringify(sm), { expirationTtl: 400 * 86400 }).catch(() => { });
     }
     if (env.ASTRO_KV) await env.ASTRO_KV.put("sale:" + tx.orderId, JSON.stringify({ at: new Date().toISOString(), minor: tx.amountMinor, currency: tx.currency, provider: name, external: tx.externalId }), { expirationTtl: 60 * 86400 }).catch(() => { });
-    try { await startOrderJob(env, tx.orderId, r.jobId, r.payload, r.internal && r.internal.externalId); }
-    catch (e) { await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "start_error" }); await flagException(env, tx.orderId, "generation_failed"); }
+    if (r.order && r.order.product === GIFT_ID) {
+      // regalo: no se genera un informe; se emite el código y se manda la tarjeta a quien compró
+      try { await deliverGift(env, tx.orderId, r.jobId, r.payload); }
+      catch (e) { await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "gift_error" }); await flagException(env, tx.orderId, "gift_failed"); }
+    } else {
+      try { await startOrderJob(env, tx.orderId, r.jobId, r.payload, r.internal && r.internal.externalId); }
+      catch (e) { await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "start_error" }); await flagException(env, tx.orderId, "generation_failed"); }
+    }
   }
+  if (r.order && r.order.product === GIFT_ID && r.order.payment_status === "refunded") await revokeGiftOrder(env, tx.orderId).catch(() => { });
   return r;
 }
 
@@ -291,7 +329,9 @@ async function simRoute(request, env, url) {
   if (m[1] === "pay" && request.method === "POST") {
     const form = await request.formData().catch(() => null);
     const result = form && form.get("result") === "paid" ? "paid" : "failed";
-    const raw = JSON.stringify({ event_id: "simev_" + randHex(8), payment: { id: "simpay_" + id, order_id: id, status: result, amount_minor: price.amountMinor, currency: price.currency, product: PRODUCT_ID } });
+    const st = await call(orderStub(env, id), "check", {});
+    const product = (st.order && st.order.product) || PRODUCT_ID;
+    const raw = JSON.stringify({ event_id: "simev_" + randHex(8), payment: { id: "simpay_" + id, order_id: id, status: result, amount_minor: price.amountMinor, currency: price.currency, product } });
     const req = new Request(url.origin + "/webhooks/sim", { method: "POST", headers: { [SIM_SIGNATURE_HEADER]: await simSign(env.SIM_WEBHOOK_SECRET, raw) } });
     await handleWebhook(req, env, "sim", raw);
     return new Response(`<!doctype html><meta charset="utf-8"><p>Pago simulado: ${result}. Volvé a AsterOrbis.</p>`, { headers: { "content-type": "text/html; charset=utf-8" } });

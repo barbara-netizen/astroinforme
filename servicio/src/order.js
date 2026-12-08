@@ -174,6 +174,8 @@ export class OrderDO {
         if (o.mail) { o.mail.status = b.ok ? "sent" : "failed"; if (b.ok) o.mail.sentAt = new Date().toISOString(); await this.save(o); }
         return ok({ mail: o.mail || null });
       }
+      // correo de quien compró un regalo: para el registro del código (aviso del canje). Solo pedidos de regalo pagados.
+      if (path === "/gift-buyer") return ok({ email: o.product === "regalo" && o.payment.status === "paid" ? (await this.storage.get("email")) || null : null });
       // estado para el control periódico, sin carta, correo ni informe
       if (path === "/check") return ok({ order: publicView(o), attempts: o.generation.attempts, mail: o.mail ? { status: o.mail.status, tries: o.mail.tries } : null, createdAt: o.createdAt, provider: o.provider, paidAt: o.payment.paidAt });
       if (path === "/refund") {

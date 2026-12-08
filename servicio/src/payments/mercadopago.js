@@ -15,7 +15,7 @@
 // PENDIENTE DE CONFIRMAR con un aviso real en modo de prueba (la página consultada no muestra el paso manual completo).
 
 import { normalized, hmac, toHex, safeEqual, toMinor } from "./provider.js";
-import { PRODUCT_TITLE } from "./catalog.js";
+import { PRODUCT_TITLE, GIFT_ID, GIFT_TITLE } from "./catalog.js";
 
 const API = "https://api.mercadopago.com";
 
@@ -50,13 +50,15 @@ export const mercadoPagoProvider = {
   enabled: (env) => !!(env.MP_ACCESS_TOKEN && env.MP_WEBHOOK_SECRET),
 
   async createCheckout(env, order, urls) {
-    const back = (r) => `${urls.appOrigin}/?pedido=${encodeURIComponent(order.id)}&resultado=${r}`;
+    // el regalo vuelve a su propia página (no hay informe que esperar: la tarjeta llega por correo)
+    const gift = order.product === GIFT_ID;
+    const back = (r) => `${urls.appOrigin}/${gift ? "regalo.html" : ""}?pedido=${encodeURIComponent(order.id)}&resultado=${r}`;
     const total = money(order.amountMinor);
     const o = await mp(env, "/v1/orders", { method: "POST", headers: { "x-idempotency-key": idempotencyUuid(order.id) }, body: JSON.stringify({
       type: "online", processing_mode: "manual", total_amount: total, external_reference: order.id,
       // el enlace vence antes que la carta guardada: no se puede pagar un pedido que ya no se puede generar
       expiration_time: "P2D",
-      items: [{ external_code: order.product, title: PRODUCT_TITLE[order.lang] || PRODUCT_TITLE.es, quantity: 1, unit_price: total }],
+      items: [{ external_code: order.product, title: (gift ? GIFT_TITLE : PRODUCT_TITLE)[order.lang] || (gift ? GIFT_TITLE : PRODUCT_TITLE).es, quantity: 1, unit_price: total }],
       config: { statement_descriptor: "ASTERORBIS", online: { success_url: back("ok"), pending_url: back("pendiente"), failure_url: back("error"), auto_return: "approved" } },
     }) });
     return { url: o.checkout_url, externalCheckoutId: o.id };

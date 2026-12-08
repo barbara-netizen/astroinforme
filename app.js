@@ -483,6 +483,7 @@ function renderInterpretationChrome() {
   $("#interp-paused").hidden = !paused;
   $("#interp-unavail").hidden = !unavailable || paused;
   if (paused) { $("#code-row").hidden = true; $("#notify-row").hidden = true; }
+  renderGiftMode(paused);
   $("#btn-interp").hidden = paused;
   renderBuyBox(paused);
   $("#btn-interp").disabled = paused || (unavailable && !($("#access-code").value || "").trim());
@@ -648,9 +649,14 @@ function renderPrices(providers, selling, paused) {
 function renderBuyBox(paused) {
   const box = $("#buy-box"); if (!box) return;
   const providers = (state.health && state.health.payments) || [];
-  const show = appMode() === "paid" && !paused && !CONFIG.demo && !!serviceUrl() && providers.length > 0;
+  const show = appMode() === "paid" && !paused && !CONFIG.demo && !!serviceUrl() && providers.length > 0 && !giftCode();
   box.hidden = !show;
   renderPrices(providers, show, paused);
+  if (giftCode()) $("#buy-prices").hidden = true;
+  // «Regalá un informe»: en la portada y junto al precio, solo con la venta abierta y Mercado Pago disponible
+  const giftable = show && providers.includes("mercadopago");
+  $("#gift-link-buy").hidden = !giftable;
+  $("#gift-link-top").hidden = !giftable;
   $("#regret-link-wrap").hidden = appMode() !== "paid";
   if (!show) return;
   const terms = document.querySelector("#terms-box [data-i18n]"); // en la venta, la aceptación incluye edad, datos y arrepentimiento
@@ -732,6 +738,37 @@ function notifyEmail() {
   const v = ($("#notify-email").value || "").trim();
   return /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/.test(v) ? v : "";
 }
+// ---------- regalo (servicio 2.7): la tarjeta abre la app con ?regalo=<código>; el código queda cargado en esta pestaña
+const GIFT_KEY = "astroinforme.regalo", GIFT_CODE_RE = /^REGALO-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+function giftCode() { try { const c = sessionStorage.getItem(GIFT_KEY); return GIFT_CODE_RE.test(c || "") ? c : null; } catch (e) { return null; } }
+/** En modo regalo: el correo es obligatorio (para recibir el PDF) y aparece el campo de agradecimiento. */
+function renderGiftMode(paused) {
+  const on = !!giftCode() && !paused && !$("#code-row").hidden;
+  $("#gift-thanks-row").hidden = !on;
+  const label = document.querySelector('#notify-row [data-i18n^="notify.label"]'), hint = document.querySelector('#notify-row [data-i18n^="notify.hint"]');
+  if (label) { label.dataset.i18n = on ? "notify.label.gift" : "notify.label"; label.textContent = t(label.dataset.i18n); }
+  if (hint) { hint.dataset.i18n = on ? "notify.hint.gift" : "notify.hint"; hint.textContent = t(hint.dataset.i18n); }
+  $("#notify-email").required = on;
+}
+async function giftFromUrl() {
+  const raw = new URLSearchParams(location.search).get("regalo");
+  if (raw != null) {
+    const code = raw.trim().toUpperCase();
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (GIFT_CODE_RE.test(code)) { try { sessionStorage.setItem(GIFT_KEY, code); } catch (e) { } }
+  }
+  const code = giftCode(); if (!code) return;
+  $("#access-code").value = code;
+  renderInterpretationChrome();
+  const box = $("#gift-welcome"), h = $("#gift-welcome-h"), txt = $("#gift-welcome-text");
+  let g = null;
+  try { const r = await fetch(serviceUrl() + "gifts/" + encodeURIComponent(code), { cache: "no-store" }); if (r.ok) g = await r.json(); } catch (e) { }
+  if (!g) { h.textContent = t("gift.welcome.h0"); txt.textContent = t("gift.welcome.text"); box.hidden = false; return; }
+  h.textContent = g.to ? t("gift.welcome.h").replace("{name}", g.to) : t("gift.welcome.h0");
+  txt.textContent = g.revoked ? t("gift.welcome.revoked") : g.expired ? t("gift.welcome.expired") : g.used ? t("gift.welcome.used") : t("gift.welcome.text");
+  box.hidden = false;
+}
+
 /** Enlace del correo del informe: ?informe=<id>#k=<clave>. La clave va después del «#» y no llega a ningún servidor. */
 function resumeLinkFromUrl() {
   const id = new URLSearchParams(location.search).get("informe"); if (!id) return;
@@ -770,6 +807,7 @@ async function obtainReport() {
   }
   const code = ($("#access-code").value || "").trim();
   if (!publicAccess() && !code) throw new ServiceError("i.err.code_required");
+  if (giftCode() && code.toUpperCase() === giftCode() && !notifyEmail()) { $("#notify-email").focus(); throw new ServiceError("i.err.gift_email"); }
   if (CONFIG.turnstileSiteKey && !ts.token) throw new ServiceError("i.err.bot_pending");
   try { localStorage.setItem("astroinforme.code", code); } catch (e) { }
   let r;
@@ -813,7 +851,8 @@ function waitForNextPoll() {
 async function obtainReportJob(headers, chartBody, request_id, code, retried = false) {
   let r, body = null;
   const notify_email = notifyEmail() || undefined;
-  try { r = await fetch(serviceUrl() + "jobs", { method: "POST", headers, body: JSON.stringify({ ...JSON.parse(chartBody), request_id, notify_email }) }); }
+  const gift_thanks = giftCode() && code && code.toUpperCase() === giftCode() ? (($("#gift-thanks").value || "").trim().slice(0, 500) || undefined) : undefined;
+  try { r = await fetch(serviceUrl() + "jobs", { method: "POST", headers, body: JSON.stringify({ ...JSON.parse(chartBody), request_id, notify_email, gift_thanks }) }); }
   catch (e) { resetTurnstile(); throw new ServiceError("i.err.upstream"); }
   resetTurnstile();
   try { body = await r.json(); } catch (e) { }
@@ -1340,7 +1379,7 @@ async function loadSample() {
 }
 if (SAMPLE && new URLSearchParams(location.search).has("muestra")) loadSample().catch(() => { });
 // regreso del checkout (modo "paid"): retoma la espera del pedido guardado en este navegador
-if (serviceUrl() && !CONFIG.demo) { resumeOrderFromUrl(); resumeLinkFromUrl(); }
+if (serviceUrl() && !CONFIG.demo) { resumeOrderFromUrl(); resumeLinkFromUrl(); giftFromUrl().catch(() => { }); }
 if (CONFIG.demo && CONFIG.demoCases) {
   const wrap = document.createElement("label"); wrap.className = "f demo-case";
   wrap.innerHTML = `<span>Carta de prueba</span><select id="demo-case">${CONFIG.demoCases.map((c, i) => `<option value="${i}">${esc(c.label)}</option>`).join("")}</select>`;

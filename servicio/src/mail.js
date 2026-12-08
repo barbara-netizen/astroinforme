@@ -27,7 +27,23 @@ const TEXTS = {
   de: { subject: "Dein AsterOrbis-Bericht ist fertig", body: (u, d) => `Dein Bericht ist fertig.\n\nÖffne ihn über diesen privaten Link:\n${u}\n\nDer Link gilt ${d} Tage. Dort kannst du das PDF speichern. Nach Ablauf dieser Frist werden Bericht und Horoskop gelöscht.\n\nTeile diesen Link nicht: Wer ihn hat, kann den Bericht lesen. Wenn etwas nicht funktioniert, antworte auf diese E-Mail.\n\nBárbara Gutiérrez · AsterOrbis` },
   en: { subject: "Your AsterOrbis report is ready", body: (u, d) => `Your report is ready.\n\nOpen it from this private link:\n${u}\n\nThe link works for ${d} days. You can save the PDF from there. After that, the report and your chart are deleted.\n\nDo not share this link: anyone who has it can read the report. If something does not work, reply to this email.\n\nBárbara Gutiérrez · AsterOrbis` },
 };
-export function reportMail(lang, url, days) { const t = TEXTS[lang] || TEXTS.es; return { subject: t.subject, text: t.body(url, days) }; }
+// «Regalá un informe» (2.7): una línea al final de los correos con el informe, desde la apertura de la venta.
+// GIFTS_FROM (opcional, AAAA-MM-DD) cambia la fecha; "off" la apaga.
+export const GIFTS_FROM_DEFAULT = "2026-12-20";
+export function giftLineUrl(env, now = Date.now()) {
+  const from = String((env && env.GIFTS_FROM) || GIFTS_FROM_DEFAULT);
+  if (from === "off" || !/^\d{4}-\d{2}-\d{2}$/.test(from) || now < Date.parse(from + "T03:00:00Z")) return null;
+  return `${((env && env.APP_URL) || "https://asterorbis.com").replace(/\/$/, "")}/regalo.html`;
+}
+const GIFT_LINE = {
+  es: (u) => `Si te gustó, también podés regalarle un informe a otra persona: ${u}`,
+  de: (u) => `Wenn er dir gefallen hat, kannst du auch jemand anderem einen Bericht schenken: ${u}`,
+  en: (u) => `If you liked it, you can also give a report to someone else: ${u}`,
+};
+export function reportMail(lang, url, days, giftUrl = null) {
+  const t = TEXTS[lang] || TEXTS.es, g = giftUrl ? `\n\n${(GIFT_LINE[lang] || GIFT_LINE.es)(giftUrl)}` : "";
+  return { subject: t.subject, text: t.body(url, days).replace(/\n\nBárbara Gutiérrez · AsterOrbis$/, `${g}\n\nBárbara Gutiérrez · AsterOrbis`) };
+}
 export const validEmail = (x) => typeof x === "string" && x.length <= 254 && /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/.test(x.trim());
 
 // ---------------------------------------------------------------- informe completo en el cuerpo del correo (2.6)
@@ -38,7 +54,7 @@ const FULL = {
   en: { subject: (t) => `Your AsterOrbis report: ${t}`, intro: "Here is your full report. You can also open it in AsterOrbis, with the illustrations, and save it as a PDF from this private link:", button: "Open the report and save the PDF", days: (d) => `The link works for ${d} days; after that, the stored copy is deleted. This email stays in your inbox.`, warn: "Do not share the link: anyone who has it can read the report.", sign: "Bárbara Gutiérrez · AsterOrbis" },
 };
 /** Correo con el informe completo (HTML y texto) y el enlace privado. */
-export function fullReportMail(lang, report, url, days) {
+export function fullReportMail(lang, report, url, days, giftUrl = null) {
   const t = FULL[lang] || FULL.es, title = String(report.title || "").slice(0, 160);
   const secs = (report.sections || []).filter((s) => s && s.body_markdown);
   const paras = (b) => String(b).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -51,8 +67,9 @@ export function fullReportMail(lang, report, url, days) {
 ${secs.map((s) => `<h2 style="font-weight:normal;font-size:21px;line-height:1.3;margin:32px 0 10px;color:#1f3a5f;">${esc(s.heading)}</h2>\n${paras(s.body_markdown).map((p) => `<p style="margin:0 0 14px;">${esc(p)}</p>`).join("\n")}`).join("\n")}
 <hr style="border:none;border-top:1px solid #c9cdc6;margin:32px 0 16px;">
 <p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc(t.days(days))} ${esc(t.warn)}</p>
+${giftUrl ? `<p style="font-family:Arial,sans-serif;font-size:14px;color:#1c2230;"><a href="${esc(giftUrl)}" style="color:#1f3a5f;">${esc((GIFT_LINE[lang] || GIFT_LINE.es)("").replace(/:\s*$/, ""))}</a></p>` : ""}
 <p style="font-family:Arial,sans-serif;font-size:13px;color:#5d6573;">${esc(t.sign)}</p>
 </div></body></html>`;
-  const text = `${title}\n\n${t.intro}\n${url}\n\n${secs.map((s) => `${String(s.heading || "").toUpperCase()}\n\n${paras(s.body_markdown).join("\n\n")}`).join("\n\n\n")}\n\n—\n${t.days(days)} ${t.warn}\n${t.sign}`;
+  const text = `${title}\n\n${t.intro}\n${url}\n\n${secs.map((s) => `${String(s.heading || "").toUpperCase()}\n\n${paras(s.body_markdown).join("\n\n")}`).join("\n\n\n")}\n\n—\n${t.days(days)} ${t.warn}\n${giftUrl ? (GIFT_LINE[lang] || GIFT_LINE.es)(giftUrl) + "\n" : ""}${t.sign}`;
   return { subject: t.subject(title), html, text };
 }
