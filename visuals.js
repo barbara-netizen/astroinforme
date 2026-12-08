@@ -27,7 +27,7 @@ const A = {
   vocation_neurons: { type: "image", file: "assets/23-vocacion-neuronas-trabajando.jpg", title: "Neuronas trabajando", size: [963, 923], fit: "contain", focal: "50% 50%" },
   resources_divorced: { type: "image", file: "assets/24-recursos-kokoon.jpg", title: "Kokoon", size: [734, 919], fit: "contain", focal: "50% 50%" },
   boundaries_wire: { type: "image", file: "assets/07-limites-glamur-alambre.jpg", title: "Glamur Atado con Alambre", size: [720, 556], fit: "cover", focal: "50% 50%" },
-  brand_guardian: { type: "image", file: "assets/02-marca-guardian-del-universo.jpg", title: "Guardián del Universo", size: [604, 460], fit: "contain", focal: "50% 35%" },
+  brand_guardian: { type: "image", file: "assets/02-marca-guardian-del-universo.jpg", title: "Guardián del Universo", size: [1000, 750], fit: "contain", focal: "50% 35%" },
   author_work: { type: "image", file: "assets/11-autoria-mary-playa-union.jpg", title: "Mary en Playa Unión", size: [1600, 798], fit: "contain", focal: "50% 50%" },
   pilot_rabbit: { type: "video", file: "assets/10-piloto-conejo-cuantico.mp4", poster: "assets/10-piloto-conejo-cuantico-poster.jpg", title: "Conejo cuántico", size: [360, 326], loop: true, fit: "cover", focal: "50% 50%" },
   neptune_swimming: { type: "image", file: "assets/25-neptuno-sone-que-nadaba.jpg", title: "Soñé que nadaba", size: [848, 919], fit: "contain", focal: "50% 50%" },
