@@ -123,8 +123,42 @@ export async function runControls(env, now = Date.now()) {
       else { await alertAdmin(env, id, "mail_failed"); out.alerts++; }
     } else if (st.paidAt && now - Date.parse(st.paidAt) > 3 * HOUR) { await alertAdmin(env, id, "paid_without_report"); out.alerts++; }
   }
+  await capAlert(env, now);
   await dailySummary(env, now, list.keys.length);
   return out;
+}
+
+/** Aviso a Bárbara cuando el gasto del mes se acerca al tope (CAP_ALERT_PCT, 80 % por defecto) y cuando lo alcanza.
+ *  Una vez por nivel y por mes. Incluye las ventas cobradas en el mes (brutas) para decidir si conviene comprar crédito. */
+async function capAlert(env, now) {
+  if (!env.ADMIN_EMAIL || !env.ASTRO_KV) return;
+  const cap = +(env.MONTHLY_USD_LIMIT || 15); if (!(cap > 0)) return;
+  const d = new Date(now), mk = monthKey(d), ym = mk.slice(6);
+  const month = await kvGetJSON(env.ASTRO_KV, mk, { reports: 0, usd: 0, failed: 0 });
+  const pct = Math.max(1, Math.min(99, +(env.CAP_ALERT_PCT || 80)));
+  const level = month.usd >= cap ? "100" : month.usd >= cap * pct / 100 ? String(pct) : null;
+  if (!level) return;
+  const key = `capalert:${ym}:${level}`; if (await env.ASTRO_KV.get(key)) return;
+  const sales = await kvGetJSON(env.ASTRO_KV, "salesmonth:" + ym, { n: 0, ARS: 0, USD: 0 });
+  const per = month.reports > 0 ? month.usd / month.reports : 1.3;
+  const left = Math.max(0, Math.floor((cap - month.usd) / per));
+  const usd = (v) => "US$ " + (Math.round(v * 100) / 100).toFixed(2);
+  const ars = (minor) => "$ " + Math.round(minor / 100).toLocaleString("es-AR");
+  const full = level === "100";
+  const lines = [
+    `Gasto en la API este mes: ${usd(month.usd)} de un tope de ${usd(cap)} (${Math.round(month.usd / cap * 100)} %).`,
+    `Informes generados este mes: ${month.reports} (ventas y códigos de regalo). Costo promedio: ${usd(per)} por informe.`,
+    full ? "La app ya no ofrece la compra ni genera informes hasta el mes próximo, salvo que subas el tope."
+         : `Quedan para unos ${left} informes antes del tope.`,
+    "",
+    `Ventas cobradas este mes: ${sales.n}` + (sales.n ? ` (${[sales.ARS ? ars(sales.ARS) : "", sales.USD ? usd(sales.USD / 100) : ""].filter(Boolean).join(" + ")}). Montos brutos, antes de comisiones y sin descontar reembolsos.` : "."),
+    "",
+    "Para seguir vendiendo este mes: comprar crédito en la Consola de Claude (sin recarga automática) y subir MONTHLY_USD_LIMIT en Cloudflare.",
+    `Como referencia, US$ 20 de crédito alcanzan para unos ${Math.floor(20 / per)} informes.`,
+  ];
+  const subject = full ? "AsterOrbis: se alcanzó el tope mensual de gasto" : `AsterOrbis: el gasto del mes llegó al ${level} % del tope`;
+  const ok = await sendMail(env, { to: env.ADMIN_EMAIL, subject, text: lines.join("\n"), key });
+  if (ok) await env.ASTRO_KV.put(key, "1", { expirationTtl: 40 * 86400 });
 }
 
 /** Resumen diario para Bárbara: confirma también que los avisos funcionan. Solo cifras. */
@@ -232,6 +266,12 @@ async function applyPayment(env, eventId, tx, name) {
   if (r.exception) await flagException(env, tx.orderId, r.exception);
   if (r.action === "start") {
     // venta para facturar: va en el próximo resumen diario, sin datos de la persona
+    // ventas del mes, acumuladas para el aviso del tope (sin datos de la persona)
+    if (env.ASTRO_KV) {
+      const sk = "salesmonth:" + monthKey().slice(6), sm = await kvGetJSON(env.ASTRO_KV, sk, { n: 0, ARS: 0, USD: 0 });
+      sm.n++; if (tx.currency === "ARS" || tx.currency === "USD") sm[tx.currency] += tx.amountMinor;
+      await env.ASTRO_KV.put(sk, JSON.stringify(sm), { expirationTtl: 400 * 86400 }).catch(() => { });
+    }
     if (env.ASTRO_KV) await env.ASTRO_KV.put("sale:" + tx.orderId, JSON.stringify({ at: new Date().toISOString(), minor: tx.amountMinor, currency: tx.currency, provider: name, external: tx.externalId }), { expirationTtl: 60 * 86400 }).catch(() => { });
     try { await startOrderJob(env, tx.orderId, r.jobId, r.payload, r.internal && r.internal.externalId); }
     catch (e) { await call(orderStub(env, tx.orderId), "generation", { jobId: r.jobId, outcome: "start_error" }); await flagException(env, tx.orderId, "generation_failed"); }

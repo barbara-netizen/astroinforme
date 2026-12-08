@@ -95,6 +95,19 @@ const run = async (e, jobId, s) => { seq = s; state.calls = []; await e.REPORT_J
   assert.equal(mails.filter((m) => m.subject.includes("resumen")).length, 1);
   assert.deepEqual(await runControls(env({ SERVICE_MODE: "pilot" })), { skipped: true });
 }
+{ // aviso del tope: al 80 % y al 100 %, una vez por nivel, con las ventas del mes
+  mails.length = 0; const e = env({ MONTHLY_USD_LIMIT: "10", ADMIN_EMAIL: "b@example.com" });
+  const c = await create(e), id = c.body.order_id; await pay(e, id);
+  const t = Date.parse("2026-12-10T10:00:00Z"); const mk = "month:2026-12";
+  await e.ASTRO_KV.put(mk, JSON.stringify({ reports: 6, usd: 8.2, failed: 0 }));
+  await runControls(e, t); await runControls(e, t);
+  const a = mails.filter((m) => m.subject.includes("tope"));
+  assert.equal(a.length, 1); assert.match(a[0].subject, /80 %/); assert.match(a[0].text, /Ventas cobradas este mes: 1/); assert.ok(!a[0].text.includes("ana@example.com"));
+  await e.ASTRO_KV.put(mk, JSON.stringify({ reports: 8, usd: 10.4, failed: 0 }));
+  mails.length = 0; await runControls(e, t); await runControls(e, t);
+  const b = mails.filter((m) => m.subject.includes("tope"));
+  assert.equal(b.length, 1); assert.match(b[0].subject, /se alcanzó/);
+}
 { // las ventas salen una vez en el resumen, sin datos de la persona
   mails.length = 0; const e = env(); const c = await create(e), id = c.body.order_id; await pay(e, id);
   const t = Date.parse("2026-11-21T13:00:00Z"); await runControls(e, t);
