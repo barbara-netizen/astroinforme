@@ -631,6 +631,20 @@ const isPilot = () => appMode() === "pilot";
 // (como un pedido con código) y abre el enlace de pago, que solo lleva el identificador opaco del pedido.
 const PURCHASE_KEY = "astroinforme.purchase", ORDER_KEY = "astroinforme.order", ORDER_MS = 7 * 24 * 3600 * 1000;
 const PROVIDER_LABEL = { mercadopago: "buy.mp", dodo: "buy.dodo", sim: "buy.sim" };
+/** Precios a la vista antes de pagar: los toma del servicio (variables de Cloudflare), así no hay dos fuentes. */
+function renderPrices(providers) {
+  const el = $("#buy-prices"); if (!el) return;
+  const pr = (state.health && state.health.prices) || {};
+  const loc = { es: "es-AR", de: "de-DE", en: "en-US" }[L.getLang()] || "es-AR";
+  const fmt = (v, cur) => { const n = Number(v); if (!(n > 0)) return null;
+    const num = n.toLocaleString(loc, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+    return cur === "ARS" ? "$ " + num : "US$ " + num; };
+  const ars = fmt(pr.ARS, "ARS"), usd = fmt(pr.USD, "USD"), parts = [];
+  if (ars && providers.includes("mercadopago")) parts.push(t("buy.prices.ar").replace("{p}", ars));
+  if (usd) parts.push(t("buy.prices.world").replace("{p}", usd) + (providers.includes("dodo") ? "" : " " + t("buy.prices.soon")));
+  el.hidden = parts.length === 0;
+  el.textContent = parts.length ? t("buy.prices.label") + ": " + parts.join(" · ") : "";
+}
 function renderBuyBox(paused) {
   const box = $("#buy-box"); if (!box) return;
   const providers = (state.health && state.health.payments) || [];
@@ -640,6 +654,7 @@ function renderBuyBox(paused) {
   if (!show) return;
   const terms = document.querySelector("#terms-box [data-i18n]"); // en la venta, la aceptación incluye edad, datos y arrepentimiento
   if (terms && terms.dataset.i18n !== "buy.consent") { terms.dataset.i18n = "buy.consent"; terms.textContent = t("buy.consent"); }
+  renderPrices(providers);
   const wrap = $("#buy-buttons"), sig = providers.join("|") + L.getLang();
   if (wrap.dataset.sig !== sig) {
     wrap.innerHTML = ""; wrap.dataset.sig = sig;
