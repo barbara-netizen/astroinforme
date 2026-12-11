@@ -53,16 +53,15 @@ const SKELETON = {
 // que puede nombrar dioses homónimos de planetas. Sol, Luna, Leo y Libra solo cuentan con mayúscula y fuera del comienzo
 // del título (o Sol y Luna al comienzo), porque como sustantivo o verbo común son ambiguos.
 const TECH_HEADING = {
-  es: /\b(?:Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Ascendente|Medio ?Cielo|Descendente|Fondo del Cielo|Aries|Tauro|G[eé]minis|C[aá]ncer|Virgo|Escorpio|Sagitario|Capricornio|Acuario|Piscis|casas? (?:\d+|[IVX]+)\b|cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil)/i,
-  en: /\b(?:Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|Ascendant|Midheaven|Descendant|Aries|Taurus|Gemini|Cancer|Virgo|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces|house \d+|\d+(?:st|nd|rd|th) house|square|opposition|conjunction|trine|sextile)\b/i,
-  de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i,
+  es: /\b(?:Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Ascendente|Medio ?Cielo|Descendente|Fondo del Cielo|Aries|Tauro|G[eé]minis|C[aá]ncer|Virgo|Escorpio|Sagitario|Capricornio|Acuario|Piscis|casas? (?:\d+|[IVX]+)\b|cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil|quincuncio)/i,
+  en: /\b(?:Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|Ascendant|Midheaven|Descendant|Aries|Taurus|Gemini|Cancer|Virgo|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces|house \d+|\d+(?:st|nd|rd|th) house|square|opposition|conjunction|trine|sextile|quincunx|inconjunct)\b/i,
+  de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil|Quinkunx)\b/i,
 };
 
 const fold = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-const ASPECT_WORD = /\b(?:cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil|square|opposition|conjunction|trine|sextile|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i;
-/** Un título técnico está explicado si no nombra aspectos y cada paréntesis trae palabras clave del glosario. */
+/** Un título técnico está explicado si cada paréntesis trae una o dos palabras clave del glosario. */
 function glossed(heading, keys) {
-  if (!keys || ASPECT_WORD.test(heading)) return false;
+  if (!keys) return false;
   const groups = [...heading.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]);
   return groups.length > 0 && groups.every((g) => { const w = g.split(/\s*[·,]\s*/).filter(Boolean); return w.length >= 1 && w.length <= 2 && w.every((x) => keys.has(fold(x))); });
 }
@@ -101,7 +100,7 @@ export function describeStyle(style) {
   return style.issues.map((i) => i.kind === "skeleton"
     ? `- Fórmula que se repite entre informes (${i.label}): aparece ${i.count} ${i.count === 1 ? "vez" : "veces"}; ${i.max ? `como mucho ${i.max}` : "no la uses"}. Reescribí esos pasajes con otra construcción, propia de esta carta, sin reemplazarla por otra fórmula fija. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`
     : i.kind === "technical_heading"
-    ? `- Títulos de sección que nombran planetas, signos, casas o aspectos (${i.count}). Reescribí cada título para que describa la experiencia; el dato técnico, si hace falta, va en el cuerpo${i.glossary ? ". También podés conservar el factor y explicarlo entre paréntesis con una o dos palabras clave del glosario (los aspectos no van en títulos)" : ""}:\n${i.examples.map((e) => `  «${e}»`).join("\n")}`
+    ? `- Títulos de sección que nombran planetas, signos, casas o aspectos (${i.count}). Reescribí cada título para que describa la experiencia; el dato técnico, si hace falta, va en el cuerpo${i.glossary ? ". También podés conservar el factor o el aspecto y explicarlo entre paréntesis con una o dos palabras clave del glosario" : ""}:\n${i.examples.map((e) => `  «${e}»`).join("\n")}`
     : i.kind === "contrast_formula"
     ? `- La fórmula de contraste «no X, sino Y» (o «esto no significa…») aparece ${i.count} veces; el protocolo pide no usarla como recurso habitual. Reescribí esos pasajes afirmando directamente la interpretación. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`
     : `- Frases hechas o lenguaje de horóscopo, autoayuda o diagnóstico (${i.count}). Reemplazalas por una formulación precisa y propia de esta carta. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`).join("\n");

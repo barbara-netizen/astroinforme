@@ -15,3 +15,7 @@ Con los 13 informes del archivo: 4 habrían pedido corrección por jerga y 5 por
 
 ## Agregado del 11-dic: títulos explicados con palabras clave
 A pedido de Bárbara, un título que nombra un planeta, signo, casa o punto (Quirón, nodos, ángulos) puede quedar si lo explica entre paréntesis con una o dos palabras clave de su glosario, elegidas según lo que trata la sección. Los aspectos no se nombran en títulos. El glosario es material privado de Bárbara: se guarda en el KV (clave `glosario`), no en el repositorio; sin glosario cargado, rige la regla anterior (reescribir el título). Por ahora solo en español.
+
+## Agregado del 11-dic: aspectos
+- Los aspectos (cuadratura, oposición, trígono, conjunción, sextil y quincuncio) también pueden nombrarse en un título si se explican entre paréntesis con palabras clave del glosario. El control de títulos ahora reconoce el quincuncio.
+- KV `aspectos` (opcional, texto): dimensiones psicológicas de cada aspecto (dinámica psíquica, potencial de desarrollo, manifestación inconsciente) y criterio interpretativo, material privado de Bárbara. Se agrega al final del protocolo, después de la guía de estilo, y llega a las tres fases.

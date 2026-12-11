@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { styleCheck, describeStyle } from "../src/style.js";
 import { THRESHOLDS } from "../../prose_audit.js";
 import { PROMPT_INFORME, PROMPT_ANALISIS } from "../src/prompts.js";
-import { loadGlossary, glossaryText } from "../src/worker.js";
+import { loadGlossary, glossaryText, loadProtocol } from "../src/worker.js";
 
 const rep = (body, heading = "Un título", id = "synthesis", language = "es") => ({ language, sections: [{ id, heading, body_markdown: body }] });
 let g = 0; const group = (name, fn) => { fn(); g++; };
@@ -31,13 +31,15 @@ group("títulos técnicos", () => {
   assert.equal(styleCheck(rep("text", "Saturn on the other side", "relationships", "en")).ok, false);
 });
 group("títulos explicados con el glosario", () => {
-  const glossary = { Saturno: ["Alfa", "Beta", "Gama", "Delta"], Luna: ["Épsilon", "Zeta"] }; // palabras ficticias: el glosario real es privado
+  const glossary = { Saturno: ["Alfa", "Beta", "Gama", "Delta"], Luna: ["Épsilon", "Zeta"], Cuadratura: ["Eta", "Theta"] }; // palabras ficticias: el glosario real es privado
   const ok = (h) => styleCheck(rep("texto", h, "relationships"), { glossary }).ok;
   assert.equal(ok("Saturno del lado del otro (Alfa · Beta)"), true);
   assert.equal(ok("Saturno del lado del otro"), false);
   assert.equal(ok("Saturno del lado del otro (Alfa · Beta · Delta)"), false); // más de dos
   assert.equal(ok("Saturno del lado del otro (Inventado)"), false);
-  assert.equal(ok("Saturno en cuadratura (Alfa)"), false); // los aspectos no van en títulos
+  assert.equal(ok("Saturno en cuadratura"), false);
+  assert.equal(ok("Saturno en cuadratura (Alfa · Eta)"), true);
+  assert.equal(styleCheck(rep("texto", "Un quincuncio que incomoda", "x")).ok, false);
   assert.equal(styleCheck(rep("texto", "Saturno del lado del otro (Alfa)", "relationships")).ok, false); // sin glosario no se acepta
   assert.match(describeStyle(styleCheck(rep("texto", "Saturno del lado del otro", "x"), { glossary })), /palabras clave del glosario/);
   const b = PROMPT_INFORME({ idioma: "x", lang: "es", nombre: "", tratamiento: "", analisis: "{}", carta: "{}", glosario: glossaryText(glossary) });
@@ -55,4 +57,6 @@ assert.deepEqual(await loadGlossary(kv({ es: { Saturno: ["Alfa"] } }), "es"), { 
 assert.equal(await loadGlossary(kv({ es: { Saturno: ["Alfa"] } }), "en"), null);
 assert.equal(await loadGlossary(kv(null), "es"), null);
 assert.equal(await loadGlossary({}, "es"), null);
+assert.equal(await loadProtocol({ ASTRO_KV: { get: async (k) => ({ protocol: "P", style: "S", aspectos: "A" })[k] || null } }), "P\n\nS\n\nA");
+assert.equal(await loadProtocol({ ASTRO_KV: { get: async (k) => ({ protocol: "P" })[k] || null } }), "P");
 console.log(`OK — estilo 2.7.1: ${g} grupos`);

@@ -85,9 +85,9 @@ Redacción:
   «…condensa…»): variá su lugar o omitilo cuando la idea ya quedó fundada.
 - Recuentos por elemento o modalidad («casi todo», «solo un», «predominio»): solo si coinciden con chart.derived.
 - Títulos de sección: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).${glosario ? `
-  Si un título nombra un factor del glosario que sigue, explicalo entre paréntesis con una o dos de sus palabras clave, las que
-  correspondan a lo que trata la sección, separadas por « · » (por ejemplo: «Saturno del lado del otro (palabra · palabra)», con palabras tomadas del glosario).
-  Los aspectos no se nombran en los títulos. Glosario:
+  Si un título nombra un factor o un aspecto del glosario que sigue, explicalo entre paréntesis con una o dos de sus palabras clave,
+  las que correspondan a lo que trata la sección, separadas por « · » (por ejemplo: «Saturno del lado del otro (palabra · palabra)»,
+  con palabras tomadas del glosario). Glosario:
 ${glosario}` : ""}
 - Hipótesis y preguntas biográficas: variá cómo las marcás (condicional, «puede que», «es posible que») y no cierres cada pregunta
   con la misma fórmula («solo vos podés…», «la carta no puede responderlo»); «la carta sugiere», como mucho dos veces en todo el informe.

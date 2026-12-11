@@ -23,7 +23,8 @@
 //   Clave "protocol": texto completo del protocolo interpretativo.
 //   Clave "style" (opcional): guía de estilo; se agrega al final del protocolo.
 //   Clave "glosario" (opcional, JSON {"es": {"Saturno": ["…", …], …}}): palabras clave de Bárbara para explicar entre
-//   paréntesis un factor nombrado en un título de sección (2.7.1). Es material privado: vive en el KV, no en el repositorio.
+//   paréntesis un factor o aspecto nombrado en un título de sección (2.7.1). Es material privado: vive en el KV, no en el repositorio.
+//   Clave "aspectos" (opcional, texto): dimensiones psicológicas de cada aspecto; se agrega al final del protocolo (2.7.1).
 //   El servicio guarda ahí "used:<CÓDIGO>" (copia del cupo usado; la cuenta real está en el libro CODE_LEDGER),
 //   "rep:<CÓDIGO>" (último informe, 48 h), "gen:<request_id>" (costo por pedido, 90 días), "month:<AAAA-MM>",
 //   "day:<AAAA-MM-DD>" y "v:<AAAA-MM-DD>:<hash>".
@@ -486,7 +487,9 @@ export async function loadProtocol(env) {
   const base = env.PROTOCOL || (env.ASTRO_KV ? await env.ASTRO_KV.get("protocol") : null);
   if (!base) return null;
   const style = env.ASTRO_KV ? await env.ASTRO_KV.get("style") : null;
-  return style ? `${base}\n\n${style}` : base;
+  // 2.7.1: dimensiones psicológicas de los aspectos (material privado de Bárbara, KV "aspectos")
+  const aspects = env.ASTRO_KV ? await env.ASTRO_KV.get("aspectos") : null;
+  return [base, style, aspects].filter(Boolean).join("\n\n");
 }
 
 /**

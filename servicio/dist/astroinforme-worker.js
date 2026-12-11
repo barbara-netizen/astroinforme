@@ -1365,14 +1365,13 @@ var SKELETON = {
   en: []
 };
 var TECH_HEADING = {
-  es: /\b(?:Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Ascendente|Medio ?Cielo|Descendente|Fondo del Cielo|Aries|Tauro|G[eé]minis|C[aá]ncer|Virgo|Escorpio|Sagitario|Capricornio|Acuario|Piscis|casas? (?:\d+|[IVX]+)\b|cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil)/i,
-  en: /\b(?:Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|Ascendant|Midheaven|Descendant|Aries|Taurus|Gemini|Cancer|Virgo|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces|house \d+|\d+(?:st|nd|rd|th) house|square|opposition|conjunction|trine|sextile)\b/i,
-  de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i
+  es: /\b(?:Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Ascendente|Medio ?Cielo|Descendente|Fondo del Cielo|Aries|Tauro|G[eé]minis|C[aá]ncer|Virgo|Escorpio|Sagitario|Capricornio|Acuario|Piscis|casas? (?:\d+|[IVX]+)\b|cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil|quincuncio)/i,
+  en: /\b(?:Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|Ascendant|Midheaven|Descendant|Aries|Taurus|Gemini|Cancer|Virgo|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces|house \d+|\d+(?:st|nd|rd|th) house|square|opposition|conjunction|trine|sextile|quincunx|inconjunct)\b/i,
+  de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil|Quinkunx)\b/i
 };
 var fold = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-var ASPECT_WORD = /\b(?:cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil|square|opposition|conjunction|trine|sextile|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i;
 function glossed(heading, keys) {
-  if (!keys || ASPECT_WORD.test(heading)) return false;
+  if (!keys) return false;
   const groups = [...heading.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]);
   return groups.length > 0 && groups.every((g) => {
     const w = g.split(/\s*[·,]\s*/).filter(Boolean);
@@ -1410,7 +1409,7 @@ ${s.body_markdown || ""}`).join("\n\n");
 }
 function describeStyle(style) {
   return style.issues.map((i) => i.kind === "skeleton" ? `- F\xF3rmula que se repite entre informes (${i.label}): aparece ${i.count} ${i.count === 1 ? "vez" : "veces"}; ${i.max ? `como mucho ${i.max}` : "no la uses"}. Reescrib\xED esos pasajes con otra construcci\xF3n, propia de esta carta, sin reemplazarla por otra f\xF3rmula fija. Ejemplos:
-${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}` : i.kind === "technical_heading" ? `- T\xEDtulos de secci\xF3n que nombran planetas, signos, casas o aspectos (${i.count}). Reescrib\xED cada t\xEDtulo para que describa la experiencia; el dato t\xE9cnico, si hace falta, va en el cuerpo${i.glossary ? ". Tambi\xE9n pod\xE9s conservar el factor y explicarlo entre par\xE9ntesis con una o dos palabras clave del glosario (los aspectos no van en t\xEDtulos)" : ""}:
+${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}` : i.kind === "technical_heading" ? `- T\xEDtulos de secci\xF3n que nombran planetas, signos, casas o aspectos (${i.count}). Reescrib\xED cada t\xEDtulo para que describa la experiencia; el dato t\xE9cnico, si hace falta, va en el cuerpo${i.glossary ? ". Tambi\xE9n pod\xE9s conservar el factor o el aspecto y explicarlo entre par\xE9ntesis con una o dos palabras clave del glosario" : ""}:
 ${i.examples.map((e) => `  \xAB${e}\xBB`).join("\n")}` : i.kind === "contrast_formula" ? `- La f\xF3rmula de contraste \xABno X, sino Y\xBB (o \xABesto no significa\u2026\xBB) aparece ${i.count} veces; el protocolo pide no usarla como recurso habitual. Reescrib\xED esos pasajes afirmando directamente la interpretaci\xF3n. Ejemplos:
 ${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}` : `- Frases hechas o lenguaje de hor\xF3scopo, autoayuda o diagn\xF3stico (${i.count}). Reemplazalas por una formulaci\xF3n precisa y propia de esta carta. Ejemplos:
 ${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}`).join("\n");
@@ -1499,9 +1498,9 @@ Redacci\xF3n:
   \xAB\u2026condensa\u2026\xBB): vari\xE1 su lugar o omitilo cuando la idea ya qued\xF3 fundada.
 - Recuentos por elemento o modalidad (\xABcasi todo\xBB, \xABsolo un\xBB, \xABpredominio\xBB): solo si coinciden con chart.derived.
 - T\xEDtulos de secci\xF3n: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).${glosario ? `
-  Si un t\xEDtulo nombra un factor del glosario que sigue, explicalo entre par\xE9ntesis con una o dos de sus palabras clave, las que
-  correspondan a lo que trata la secci\xF3n, separadas por \xAB \xB7 \xBB (por ejemplo: \xABSaturno del lado del otro (palabra \xB7 palabra)\xBB, con palabras tomadas del glosario).
-  Los aspectos no se nombran en los t\xEDtulos. Glosario:
+  Si un t\xEDtulo nombra un factor o un aspecto del glosario que sigue, explicalo entre par\xE9ntesis con una o dos de sus palabras clave,
+  las que correspondan a lo que trata la secci\xF3n, separadas por \xAB \xB7 \xBB (por ejemplo: \xABSaturno del lado del otro (palabra \xB7 palabra)\xBB,
+  con palabras tomadas del glosario). Glosario:
 ${glosario}` : ""}
 - Hip\xF3tesis y preguntas biogr\xE1ficas: vari\xE1 c\xF3mo las marc\xE1s (condicional, \xABpuede que\xBB, \xABes posible que\xBB) y no cierres cada pregunta
   con la misma f\xF3rmula (\xABsolo vos pod\xE9s\u2026\xBB, \xABla carta no puede responderlo\xBB); \xABla carta sugiere\xBB, como mucho dos veces en todo el informe.
@@ -3326,9 +3325,8 @@ async function loadProtocol(env) {
   const base2 = env.PROTOCOL || (env.ASTRO_KV ? await env.ASTRO_KV.get("protocol") : null);
   if (!base2) return null;
   const style = env.ASTRO_KV ? await env.ASTRO_KV.get("style") : null;
-  return style ? `${base2}
-
-${style}` : base2;
+  const aspects = env.ASTRO_KV ? await env.ASTRO_KV.get("aspectos") : null;
+  return [base2, style, aspects].filter(Boolean).join("\n\n");
 }
 async function admit(request, env, cors, { requireCode, cap, incoming }) {
   const json400 = (error, status = 400) => ({ response: json2({ error }, status, cors) });
