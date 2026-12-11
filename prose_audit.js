@@ -15,7 +15,7 @@
 // provoca una revisión en la fase C; nunca bloquea la entrega. Solo marca para corregir lo que supera los umbrales
 // de THRESHOLDS; el resto queda registrado.
 
-export const PROSE_AUDIT_VERSION = "1";
+export const PROSE_AUDIT_VERSION = "2";
 
 const strip = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -393,7 +393,8 @@ function templateCheck(report) {
 
 export const THRESHOLDS = {
   termsPerParagraph: 5, // un párrafo con cinco o más términos técnicos es denso
-  jargonPer1000: 20, // por encima, se pide bajar la jerga (la guía v4 dio 11,5 a 17,8)
+  jargonPer1000: 20, // por encima, se registra en notes (la guía v4 dio 11,5 a 17,8)
+  jargonFixPer1000: 35, // por encima, pide corrección (2.7.1; evaluación del archivo del 11-dic)
   densePara: 3, techOpenings: 4,
   idioms: 3, notOnly: 1, enumerations: 5, overusedMin: 9, overusedPer1000: 3.5, repeatedPhrases: 2, repeatedOpenings: 1,
   crossShared: 3, // frases de siete palabras compartidas con informes recientes
@@ -417,6 +418,8 @@ export function proseAudit(report, payload, recentPrints = []) {
   // la jerga se registra pero no dispara la reescritura completa (decisión del 22-nov: tiempo y costo); la redacción ya la limita
   const notes = [];
   if (jargon.per1000 > THRESHOLDS.jargonPer1000 || jargon.dense.length >= THRESHOLDS.densePara || jargon.techOpenings.length >= THRESHOLDS.techOpenings) notes.push("jargon");
+  // desde la 2.7.1 la jerga muy alta sí pide corrección (decisión de Bárbara del 11-dic)
+  if (jargon.per1000 > THRESHOLDS.jargonFixPer1000) fix.push("jargon");
   if (idioms.length >= THRESHOLDS.idioms || idioms.filter((i) => i.idiom.startsWith("no solo")).length > THRESHOLDS.notOnly) fix.push("idioms");
   if (enumerations.length >= THRESHOLDS.enumerations) fix.push("enumerations");
   if (within.phrases.length >= THRESHOLDS.repeatedPhrases || within.openings.length >= THRESHOLDS.repeatedOpenings || within.overused.length) fix.push("repetition");

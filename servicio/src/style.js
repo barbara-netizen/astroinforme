@@ -37,6 +37,27 @@ const CLICHES = {
   ],
 };
 
+// Fórmulas que se repiten entre informes (esqueleto): se toleran hasta "max" apariciones por grupo (2.7.1).
+// La lista se revisa con servicio/scripts/esqueleto.mjs sobre el banco de informes.
+const SKELETON = {
+  es: [
+    { label: "anuncio de la lectura del mito", max: 0, res: [/\blo que sigue es mi lectura\b/gi, /\b(?:as[ií] )?leo (?:en )?esta escena\b/gi, /\bas[ií] leo (?:la|esta) escena\b/gi] },
+    { label: "cierre fijo de la pregunta biográfica", max: 1, res: [/\bs[oó]lo vos pod[eé]s\b/gi, /\bla carta no puede (?:responderlo|saberlo|decirlo|contestarlo)\b/gi] },
+    { label: "«lo singular es que»", max: 1, res: [/\blo singular (?:es|est[aá] en) que\b/gi] },
+    { label: "«la carta sugiere»", max: 2, res: [/\b(?:la|tu) carta sugiere\b/gi] },
+  ],
+  de: [], en: [],
+};
+
+// Títulos de sección con datos técnicos (2.7.1): el título describe la experiencia. No se revisa el título del mito,
+// que puede nombrar dioses homónimos de planetas. Sol, Luna, Leo y Libra solo cuentan con mayúscula y fuera del comienzo
+// del título (o Sol y Luna al comienzo), porque como sustantivo o verbo común son ambiguos.
+const TECH_HEADING = {
+  es: /\b(?:Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Ascendente|Medio ?Cielo|Descendente|Fondo del Cielo|Aries|Tauro|G[eé]minis|C[aá]ncer|Virgo|Escorpio|Sagitario|Capricornio|Acuario|Piscis|casas? (?:\d+|[IVX]+)\b|cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil)/i,
+  en: /\b(?:Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|Ascendant|Midheaven|Descendant|Aries|Taurus|Gemini|Cancer|Virgo|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces|house \d+|\d+(?:st|nd|rd|th) house|square|opposition|conjunction|trine|sextile)\b/i,
+  de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i,
+};
+
 const snippet = (text, i, len) => text.slice(Math.max(0, i - 30), Math.min(text.length, i + len + 30)).replace(/\s+/g, " ").trim();
 
 function findAll(text, regexes) {
@@ -54,12 +75,23 @@ export function styleCheck(report) {
   if (contrast.length > CONTRAST_MAX) issues.push({ kind: "contrast_formula", count: contrast.length, examples: contrast.slice(0, 6).map((h) => snippet(text, h.i, h.s.length)) });
   const cl = findAll(text, CLICHES[lang]);
   if (cl.length) issues.push({ kind: "cliche", count: cl.length, examples: cl.slice(0, 8).map((h) => snippet(text, h.i, h.s.length)) });
+  for (const g of SKELETON[lang] || []) {
+    const hits = findAll(text, g.res);
+    if (hits.length > g.max) issues.push({ kind: "skeleton", label: g.label, max: g.max, count: hits.length, examples: hits.slice(0, 6).map((h) => snippet(text, h.i, h.s.length)) });
+  }
+  const techHeading = (h) => TECH_HEADING[lang].test(h) || (lang === "es" && /(?:\s(?:Sol|Luna|Leo|Libra)|^(?:Sol|Luna))(?![\p{L}])/u.test(h));
+  const tech = (report.sections || []).filter((s) => s && s.id !== "myth" && typeof s.heading === "string" && techHeading(s.heading)).map((s) => s.heading);
+  if (tech.length) issues.push({ kind: "technical_heading", count: tech.length, examples: tech.slice(0, 6) });
   return { ok: issues.length === 0, issues };
 }
 
 /** Texto para el pedido de corrección. */
 export function describeStyle(style) {
-  return style.issues.map((i) => i.kind === "contrast_formula"
+  return style.issues.map((i) => i.kind === "skeleton"
+    ? `- Fórmula que se repite entre informes (${i.label}): aparece ${i.count} ${i.count === 1 ? "vez" : "veces"}; ${i.max ? `como mucho ${i.max}` : "no la uses"}. Reescribí esos pasajes con otra construcción, propia de esta carta, sin reemplazarla por otra fórmula fija. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`
+    : i.kind === "technical_heading"
+    ? `- Títulos de sección que nombran planetas, signos, casas o aspectos (${i.count}). Reescribí cada título para que describa la experiencia; el dato técnico, si hace falta, va en el cuerpo:\n${i.examples.map((e) => `  «${e}»`).join("\n")}`
+    : i.kind === "contrast_formula"
     ? `- La fórmula de contraste «no X, sino Y» (o «esto no significa…») aparece ${i.count} veces; el protocolo pide no usarla como recurso habitual. Reescribí esos pasajes afirmando directamente la interpretación. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`
     : `- Frases hechas o lenguaje de horóscopo, autoayuda o diagnóstico (${i.count}). Reemplazalas por una formulación precisa y propia de esta carta. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`).join("\n");
 }

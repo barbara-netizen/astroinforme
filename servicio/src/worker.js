@@ -41,7 +41,7 @@ import { routePayments, routeOrders, notifyOrderGeneration, runControls } from "
 import { GIFT_RE, GIFT_THANKS_MAX, resolveGift, giftRedeemed, giftView } from "./gift.js";
 import { getProvider, providerNames } from "./payments/provider.js";
 
-export const SERVICE_VERSION = "2.7.0";
+export const SERVICE_VERSION = "2.7.1";
 const DEFAULT_MODEL = "claude-opus-5-5";
 // la app vive en asterorbis.com (desde el 2-nov-2026); la dirección de GitHub Pages redirige allí y se conserva por las dudas
 const DEFAULT_ORIGINS = "https://asterorbis.com,https://www.asterorbis.com,https://barbara-netizen.github.io";
@@ -406,6 +406,12 @@ export async function interpret(env, payload, protocol, spent = { usd: 0 }, hook
   report.prose_audit = { version: PROSE_AUDIT_VERSION, checked: prose.claims.checked, claim_errors: prose.claims.errors.length, undeclared: prose.claims.undeclared.length,
     biography: prose.biography.length, jargon_per_1000: prose.jargon.per1000, idioms: prose.idioms.length, enumerations: prose.enumerations.length,
     repeated_phrases: prose.within.phrases.length, cross_shared: prose.cross.length, pending: prose.fix, notes: prose.notes };
+  // elección del mito, para evaluar la regla de repetición en el banco (2.7.1)
+  const mito = (analisis && analisis.mito) || {};
+  report.myth_choice = { name: typeof mito.nombre === "string" ? mito.nombre.slice(0, 120) : null,
+    repetition: typeof mito.repeticion === "string" ? mito.repeticion.slice(0, 600) : "",
+    repeated: analisis && analisis.mito_repetido ? analisis.mito_repetido : null,
+    discarded: analisis && analisis.mito_descartado ? String(analisis.mito_descartado.nombre || "").slice(0, 120) : null };
   await rememberPrint(env, report);
   report.audit = { all_references_present_in_chart: audit.ok, scope: audit.scope, declared: audit.declared, verified: audit.verified, total: audit.total,
     unchecked: audit.unchecked.length, undeclared_degrees: audit.undeclared_degrees.length, corrected, style_issues: style.issues.map((i) => ({ kind: i.kind, count: i.count })) };

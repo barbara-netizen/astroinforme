@@ -35,7 +35,9 @@ Antes de responder, hacé dos pasadas: forma general de la carta y revisión pla
 central necesita al menos dos indicadores distintos. Una tesis relaciona factores entre sí: una posición aislada no es una tesis. Si no podés
 completar "especificidad" sin repetir el significado de manual de una posición, la tesis es genérica: descartala y anotala en
 "lecturas_descartadas". No asocies un símbolo con un hecho de la vida (padre, madre, infancia, pérdidas, enfermedad): eso va en
-"preguntas_biograficas". El mito se elige después de las tesis y debe condensar la tesis central, no un planeta. Priorizá los aspectos más cerrados y usá chart.derived.structure si existe. Considerá tres
+"preguntas_biograficas". El mito se elige después de las tesis y debe condensar la tesis central, no un planeta.
+Si la tesis central describe un deseo que se desvía, da un rodeo o se convierte en otra cosa, sostenela con dos indicadores
+independientes y escribí en "lectura_alternativa" una lectura que no sea de desvío; quedate con la que mejor explique el conjunto de la carta. Priorizá los aspectos más cerrados y usá chart.derived.structure si existe. Considerá tres
 mitos y explicá por qué elegís uno.
 Usá exclusivamente los datos del JSON. Nada de memoria ni cálculos propios. Si la hora es desconocida, no uses casas ni ángulos.
 Con hora desconocida, la Luna está calculada a las 12:00 y pudo estar unos 6° antes o después: no la cuentes entre los aspectos más cerrados
@@ -75,14 +77,19 @@ Redacción:
   «en tu carta viven…» ni «lo que reconocés (fácilmente) como propio»: nombrá directamente esas fuerzas, esa parte y esa sombra con lo propio de esta carta.
 - Enumeraciones solo cuando cada elemento nombra algo distinto y propio de esta carta; nada de series de tres adjetivos o sustantivos abstractos.
 - Sin muletillas ni modismos de texto genérico (por ejemplo: «no es casualidad», «en definitiva», «de alguna manera», «la clave está en»,
-  «te invita a», «un delicado equilibrio», «no solo… sino también»). Sin metáforas de viaje, danza, tapiz, brújula o faro.
+  «te invita a», «un delicado equilibrio», «no solo… sino también», «lo singular es que»). Sin metáforas de viaje, danza, tapiz, brújula o faro.
 - Mecanismo, defensa, costo, recurso y lectura alternativa son herramientas del análisis, no una plantilla de sección: contalos
   solo donde cambian lo que la persona puede entender de sí, integrados en el relato. En todo el informe: como mucho tres
   preguntas y dos lecturas alternativas; no abras párrafos con «La defensa…» ni «El costo…».
 - El dato técnico no va siempre al final del párrafo ni con la misma fórmula («…sostiene esta lectura», «…es su fuente»,
   «…condensa…»): variá su lugar o omitilo cuando la idea ya quedó fundada.
 - Recuentos por elemento o modalidad («casi todo», «solo un», «predominio»): solo si coinciden con chart.derived.
+- Títulos de sección: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).
+- Hipótesis y preguntas biográficas: variá cómo las marcás (condicional, «puede que», «es posible que») y no cierres cada pregunta
+  con la misma fórmula («solo vos podés…», «la carta no puede responderlo»); «la carta sugiere», como mucho dos veces en todo el informe.
 - Mito: la versión de las fuentes clásicas, solo la escena necesaria. Si dudás de un detalle, omitilo; no agregues hechos ni motivos.
+  Separá el relato de tu interpretación con el cambio de párrafo o de tiempo verbal, sin anunciarla («lo que sigue es mi lectura»,
+  «leo en esta escena», «así leo la escena»).
   Si "mito_descartado" figura en el análisis, usá el mito de "mito" y no menciones el descartado.
 No incluyas dedicatoria ni ninguna sección dirigida a la persona después del corolario mitológico.
 Reglas para technical_references_used: incluí cada posición, ángulo y aspecto que el texto menciona, con los valores exactos del

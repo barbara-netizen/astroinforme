@@ -743,7 +743,7 @@ async function purgeOld(env, nowMs = Date.now()) {
 }
 
 // ../prose_audit.js
-var PROSE_AUDIT_VERSION = "1";
+var PROSE_AUDIT_VERSION = "2";
 var strip = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 var PLANETS = { sol: "SUN", luna: "MOON", mercurio: "MERCURY", venus: "VENUS", marte: "MARS", jupiter: "JUPITER", saturno: "SATURN", urano: "URANUS", neptuno: "NEPTUNE", pluton: "PLUTO", quiron: "CHIRON", "nodo norte": "NORTH_NODE" };
 var SIGNS2 = { aries: "ARIES", tauro: "TAURUS", geminis: "GEMINI", cancer: "CANCER", leo: "LEO", virgo: "VIRGO", libra: "LIBRA", escorpio: "SCORPIO", escorpion: "SCORPIO", sagitario: "SAGITTARIUS", capricornio: "CAPRICORN", acuario: "AQUARIUS", piscis: "PISCES" };
@@ -1214,7 +1214,9 @@ var THRESHOLDS = {
   termsPerParagraph: 5,
   // un párrafo con cinco o más términos técnicos es denso
   jargonPer1000: 20,
-  // por encima, se pide bajar la jerga (la guía v4 dio 11,5 a 17,8)
+  // por encima, se registra en notes (la guía v4 dio 11,5 a 17,8)
+  jargonFixPer1000: 35,
+  // por encima, pide corrección (2.7.1; evaluación del archivo del 11-dic)
   densePara: 3,
   techOpenings: 4,
   idioms: 3,
@@ -1246,6 +1248,7 @@ function proseAudit(report, payload, recentPrints2 = []) {
   if (biography.length) fix.push("biography");
   const notes = [];
   if (jargon.per1000 > THRESHOLDS.jargonPer1000 || jargon.dense.length >= THRESHOLDS.densePara || jargon.techOpenings.length >= THRESHOLDS.techOpenings) notes.push("jargon");
+  if (jargon.per1000 > THRESHOLDS.jargonFixPer1000) fix.push("jargon");
   if (idioms.length >= THRESHOLDS.idioms || idioms.filter((i) => i.idiom.startsWith("no solo")).length > THRESHOLDS.notOnly) fix.push("idioms");
   if (enumerations.length >= THRESHOLDS.enumerations) fix.push("enumerations");
   if (within.phrases.length >= THRESHOLDS.repeatedPhrases || within.openings.length >= THRESHOLDS.repeatedOpenings || within.overused.length) fix.push("repetition");
@@ -1317,7 +1320,10 @@ var CLICHES = {
     /\ben t[eé]rminos de experiencia\b/gi,
     /\brepartir esta contradicci[oó]n\b/gi,
     /\bla pregunta que condensa\b/gi,
-    /\blas necesidades en tensi[oó]n\b/gi
+    /\blas necesidades en tensi[oó]n\b/gi,
+    // preguntas del protocolo convertidas en frases (evaluación del archivo, 11-dic)
+    /\breconoc[eé]s (?:f[aá]cilmente |con facilidad )?como propi[oa]s?\b/gi,
+    /\ben (?:vos|tu carta) (?:conviven|viven)\b/gi
   ],
   de: [
     /\bin einer welt,? in der\b/gi,
@@ -1348,6 +1354,21 @@ var CLICHES = {
     /\bdisorder\b/gi
   ]
 };
+var SKELETON = {
+  es: [
+    { label: "anuncio de la lectura del mito", max: 0, res: [/\blo que sigue es mi lectura\b/gi, /\b(?:as[ií] )?leo (?:en )?esta escena\b/gi, /\bas[ií] leo (?:la|esta) escena\b/gi] },
+    { label: "cierre fijo de la pregunta biogr\xE1fica", max: 1, res: [/\bs[oó]lo vos pod[eé]s\b/gi, /\bla carta no puede (?:responderlo|saberlo|decirlo|contestarlo)\b/gi] },
+    { label: "\xABlo singular es que\xBB", max: 1, res: [/\blo singular (?:es|est[aá] en) que\b/gi] },
+    { label: "\xABla carta sugiere\xBB", max: 2, res: [/\b(?:la|tu) carta sugiere\b/gi] }
+  ],
+  de: [],
+  en: []
+};
+var TECH_HEADING = {
+  es: /\b(?:Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Ascendente|Medio ?Cielo|Descendente|Fondo del Cielo|Aries|Tauro|G[eé]minis|C[aá]ncer|Virgo|Escorpio|Sagitario|Capricornio|Acuario|Piscis|casas? (?:\d+|[IVX]+)\b|cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil)/i,
+  en: /\b(?:Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|Ascendant|Midheaven|Descendant|Aries|Taurus|Gemini|Cancer|Virgo|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces|house \d+|\d+(?:st|nd|rd|th) house|square|opposition|conjunction|trine|sextile)\b/i,
+  de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i
+};
 var snippet = (text, i, len) => text.slice(Math.max(0, i - 30), Math.min(text.length, i + len + 30)).replace(/\s+/g, " ").trim();
 function findAll(text, regexes) {
   const hits = [];
@@ -1367,10 +1388,19 @@ ${s.body_markdown || ""}`).join("\n\n");
   if (contrast.length > CONTRAST_MAX) issues.push({ kind: "contrast_formula", count: contrast.length, examples: contrast.slice(0, 6).map((h) => snippet(text, h.i, h.s.length)) });
   const cl = findAll(text, CLICHES[lang]);
   if (cl.length) issues.push({ kind: "cliche", count: cl.length, examples: cl.slice(0, 8).map((h) => snippet(text, h.i, h.s.length)) });
+  for (const g of SKELETON[lang] || []) {
+    const hits = findAll(text, g.res);
+    if (hits.length > g.max) issues.push({ kind: "skeleton", label: g.label, max: g.max, count: hits.length, examples: hits.slice(0, 6).map((h) => snippet(text, h.i, h.s.length)) });
+  }
+  const techHeading = (h) => TECH_HEADING[lang].test(h) || lang === "es" && /(?:\s(?:Sol|Luna|Leo|Libra)|^(?:Sol|Luna))(?![\p{L}])/u.test(h);
+  const tech = (report.sections || []).filter((s) => s && s.id !== "myth" && typeof s.heading === "string" && techHeading(s.heading)).map((s) => s.heading);
+  if (tech.length) issues.push({ kind: "technical_heading", count: tech.length, examples: tech.slice(0, 6) });
   return { ok: issues.length === 0, issues };
 }
 function describeStyle(style) {
-  return style.issues.map((i) => i.kind === "contrast_formula" ? `- La f\xF3rmula de contraste \xABno X, sino Y\xBB (o \xABesto no significa\u2026\xBB) aparece ${i.count} veces; el protocolo pide no usarla como recurso habitual. Reescrib\xED esos pasajes afirmando directamente la interpretaci\xF3n. Ejemplos:
+  return style.issues.map((i) => i.kind === "skeleton" ? `- F\xF3rmula que se repite entre informes (${i.label}): aparece ${i.count} ${i.count === 1 ? "vez" : "veces"}; ${i.max ? `como mucho ${i.max}` : "no la uses"}. Reescrib\xED esos pasajes con otra construcci\xF3n, propia de esta carta, sin reemplazarla por otra f\xF3rmula fija. Ejemplos:
+${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}` : i.kind === "technical_heading" ? `- T\xEDtulos de secci\xF3n que nombran planetas, signos, casas o aspectos (${i.count}). Reescrib\xED cada t\xEDtulo para que describa la experiencia; el dato t\xE9cnico, si hace falta, va en el cuerpo:
+${i.examples.map((e) => `  \xAB${e}\xBB`).join("\n")}` : i.kind === "contrast_formula" ? `- La f\xF3rmula de contraste \xABno X, sino Y\xBB (o \xABesto no significa\u2026\xBB) aparece ${i.count} veces; el protocolo pide no usarla como recurso habitual. Reescrib\xED esos pasajes afirmando directamente la interpretaci\xF3n. Ejemplos:
 ${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}` : `- Frases hechas o lenguaje de hor\xF3scopo, autoayuda o diagn\xF3stico (${i.count}). Reemplazalas por una formulaci\xF3n precisa y propia de esta carta. Ejemplos:
 ${i.examples.map((e) => `  \xAB\u2026${e}\u2026\xBB`).join("\n")}`).join("\n");
 }
@@ -1407,7 +1437,9 @@ Antes de responder, hac\xE9 dos pasadas: forma general de la carta y revisi\xF3n
 central necesita al menos dos indicadores distintos. Una tesis relaciona factores entre s\xED: una posici\xF3n aislada no es una tesis. Si no pod\xE9s
 completar "especificidad" sin repetir el significado de manual de una posici\xF3n, la tesis es gen\xE9rica: descartala y anotala en
 "lecturas_descartadas". No asocies un s\xEDmbolo con un hecho de la vida (padre, madre, infancia, p\xE9rdidas, enfermedad): eso va en
-"preguntas_biograficas". El mito se elige despu\xE9s de las tesis y debe condensar la tesis central, no un planeta. Prioriz\xE1 los aspectos m\xE1s cerrados y us\xE1 chart.derived.structure si existe. Consider\xE1 tres
+"preguntas_biograficas". El mito se elige despu\xE9s de las tesis y debe condensar la tesis central, no un planeta.
+Si la tesis central describe un deseo que se desv\xEDa, da un rodeo o se convierte en otra cosa, sostenela con dos indicadores
+independientes y escrib\xED en "lectura_alternativa" una lectura que no sea de desv\xEDo; quedate con la que mejor explique el conjunto de la carta. Prioriz\xE1 los aspectos m\xE1s cerrados y us\xE1 chart.derived.structure si existe. Consider\xE1 tres
 mitos y explic\xE1 por qu\xE9 eleg\xEDs uno.
 Us\xE1 exclusivamente los datos del JSON. Nada de memoria ni c\xE1lculos propios. Si la hora es desconocida, no uses casas ni \xE1ngulos.
 Con hora desconocida, la Luna est\xE1 calculada a las 12:00 y pudo estar unos 6\xB0 antes o despu\xE9s: no la cuentes entre los aspectos m\xE1s cerrados
@@ -1444,16 +1476,23 @@ Redacci\xF3n:
 - Jerga: en cada p\xE1rrafo, primero la experiencia; el dato astrol\xF3gico va despu\xE9s, una sola vez y solo si sostiene la idea. Apunt\xE1 a
   15 t\xE9rminos t\xE9cnicos o menos cada mil palabras. No enumeres posiciones ni recorras cadenas de regencias en el texto.
 - Cada secci\xF3n agrega algo que las anteriores no dijeron. La s\xEDntesis integra sin resumir. Si una idea ya se dijo, no la repitas con otras palabras.
+- Las preguntas del protocolo para la s\xEDntesis orientan qu\xE9 integrar; no las conviertas en frases del texto. Nada de \xABen vos conviven\u2026\xBB,
+  \xABen tu carta viven\u2026\xBB ni \xABlo que reconoc\xE9s (f\xE1cilmente) como propio\xBB: nombr\xE1 directamente esas fuerzas, esa parte y esa sombra con lo propio de esta carta.
 - Enumeraciones solo cuando cada elemento nombra algo distinto y propio de esta carta; nada de series de tres adjetivos o sustantivos abstractos.
 - Sin muletillas ni modismos de texto gen\xE9rico (por ejemplo: \xABno es casualidad\xBB, \xABen definitiva\xBB, \xABde alguna manera\xBB, \xABla clave est\xE1 en\xBB,
-  \xABte invita a\xBB, \xABun delicado equilibrio\xBB, \xABno solo\u2026 sino tambi\xE9n\xBB). Sin met\xE1foras de viaje, danza, tapiz, br\xFAjula o faro.
+  \xABte invita a\xBB, \xABun delicado equilibrio\xBB, \xABno solo\u2026 sino tambi\xE9n\xBB, \xABlo singular es que\xBB). Sin met\xE1foras de viaje, danza, tapiz, br\xFAjula o faro.
 - Mecanismo, defensa, costo, recurso y lectura alternativa son herramientas del an\xE1lisis, no una plantilla de secci\xF3n: contalos
   solo donde cambian lo que la persona puede entender de s\xED, integrados en el relato. En todo el informe: como mucho tres
   preguntas y dos lecturas alternativas; no abras p\xE1rrafos con \xABLa defensa\u2026\xBB ni \xABEl costo\u2026\xBB.
 - El dato t\xE9cnico no va siempre al final del p\xE1rrafo ni con la misma f\xF3rmula (\xAB\u2026sostiene esta lectura\xBB, \xAB\u2026es su fuente\xBB,
   \xAB\u2026condensa\u2026\xBB): vari\xE1 su lugar o omitilo cuando la idea ya qued\xF3 fundada.
 - Recuentos por elemento o modalidad (\xABcasi todo\xBB, \xABsolo un\xBB, \xABpredominio\xBB): solo si coinciden con chart.derived.
+- T\xEDtulos de secci\xF3n: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).
+- Hip\xF3tesis y preguntas biogr\xE1ficas: vari\xE1 c\xF3mo las marc\xE1s (condicional, \xABpuede que\xBB, \xABes posible que\xBB) y no cierres cada pregunta
+  con la misma f\xF3rmula (\xABsolo vos pod\xE9s\u2026\xBB, \xABla carta no puede responderlo\xBB); \xABla carta sugiere\xBB, como mucho dos veces en todo el informe.
 - Mito: la versi\xF3n de las fuentes cl\xE1sicas, solo la escena necesaria. Si dud\xE1s de un detalle, omitilo; no agregues hechos ni motivos.
+  Separ\xE1 el relato de tu interpretaci\xF3n con el cambio de p\xE1rrafo o de tiempo verbal, sin anunciarla (\xABlo que sigue es mi lectura\xBB,
+  \xABleo en esta escena\xBB, \xABas\xED leo la escena\xBB).
   Si "mito_descartado" figura en el an\xE1lisis, us\xE1 el mito de "mito" y no menciones el descartado.
 No incluyas dedicatoria ni ninguna secci\xF3n dirigida a la persona despu\xE9s del corolario mitol\xF3gico.
 Reglas para technical_references_used: inclu\xED cada posici\xF3n, \xE1ngulo y aspecto que el texto menciona, con los valores exactos del
@@ -2776,7 +2815,7 @@ async function routeOrders(request, env, cors, url) {
 }
 
 // src/worker.js
-var SERVICE_VERSION = "2.7.0";
+var SERVICE_VERSION = "2.7.1";
 var DEFAULT_MODEL = "claude-opus-5-5";
 var DEFAULT_ORIGINS = "https://asterorbis.com,https://www.asterorbis.com,https://barbara-netizen.github.io";
 var PRICES = {
@@ -3176,6 +3215,13 @@ async function interpret(env, payload, protocol, spent = { usd: 0 }, hooks = {})
     cross_shared: prose.cross.length,
     pending: prose.fix,
     notes: prose.notes
+  };
+  const mito = analisis && analisis.mito || {};
+  report.myth_choice = {
+    name: typeof mito.nombre === "string" ? mito.nombre.slice(0, 120) : null,
+    repetition: typeof mito.repeticion === "string" ? mito.repeticion.slice(0, 600) : "",
+    repeated: analisis && analisis.mito_repetido ? analisis.mito_repetido : null,
+    discarded: analisis && analisis.mito_descartado ? String(analisis.mito_descartado.nombre || "").slice(0, 120) : null
   };
   await rememberPrint(env, report);
   report.audit = {
