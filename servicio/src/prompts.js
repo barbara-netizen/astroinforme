@@ -71,6 +71,8 @@ Redacción:
 - Jerga: en cada párrafo, primero la experiencia; el dato astrológico va después, una sola vez y solo si sostiene la idea. Apuntá a
   15 términos técnicos o menos cada mil palabras. No enumeres posiciones ni recorras cadenas de regencias en el texto.
 - Cada sección agrega algo que las anteriores no dijeron. La síntesis integra sin resumir. Si una idea ya se dijo, no la repitas con otras palabras.
+- Las preguntas del protocolo para la síntesis orientan qué integrar; no las conviertas en frases del texto. Nada de «en vos conviven…»,
+  «en tu carta viven…» ni «lo que reconocés (fácilmente) como propio»: nombrá directamente esas fuerzas, esa parte y esa sombra con lo propio de esta carta.
 - Enumeraciones solo cuando cada elemento nombra algo distinto y propio de esta carta; nada de series de tres adjetivos o sustantivos abstractos.
 - Sin muletillas ni modismos de texto genérico (por ejemplo: «no es casualidad», «en definitiva», «de alguna manera», «la clave está en»,
   «te invita a», «un delicado equilibrio», «no solo… sino también»). Sin metáforas de viaje, danza, tapiz, brújula o faro.

@@ -22,6 +22,8 @@ const CLICHES = {
     // fórmulas heredadas de instrucciones internas o repetidas entre informes
     /\bquiz[aá] reconozcas\b/gi, /\btal vez conozcas\b/gi, /\bno dice nada comprobable\b/gi, /\blo que la carta sugiere integrar\b/gi,
     /\ben t[eé]rminos de experiencia\b/gi, /\brepartir esta contradicci[oó]n\b/gi, /\bla pregunta que condensa\b/gi, /\blas necesidades en tensi[oó]n\b/gi,
+    // preguntas del protocolo convertidas en frases (evaluación del archivo, 11-dic)
+    /\breconoc[eé]s (?:f[aá]cilmente |con facilidad )?como propi[oa]s?\b/gi, /\ben (?:vos|tu carta) (?:conviven|viven)\b/gi,
   ],
   de: [
     /\bin einer welt,? in der\b/gi, /\binnere reise\b/gi, /\bdein wahres selbst\b/gi, /\binneres kind\b/gi,
