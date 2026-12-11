@@ -12,3 +12,6 @@ Aplica las propuestas de la evaluación del archivo de informes del 11-dic (`EVA
 8. Muletillas: «lo singular es que» se suma a la lista de la fase B; hipótesis y preguntas biográficas con marcas variadas.
 
 Con los 13 informes del archivo: 4 habrían pedido corrección por jerga y 5 por títulos técnicos; casi todos ya pasaban por la fase de corrección por otros motivos.
+
+## Agregado del 11-dic: títulos explicados con palabras clave
+A pedido de Bárbara, un título que nombra un planeta, signo, casa o punto (Quirón, nodos, ángulos) puede quedar si lo explica entre paréntesis con una o dos palabras clave de su glosario, elegidas según lo que trata la sección. Los aspectos no se nombran en títulos. El glosario es material privado de Bárbara: se guarda en el KV (clave `glosario`), no en el repositorio; sin glosario cargado, rige la regla anterior (reescribir el título). Por ahora solo en español.

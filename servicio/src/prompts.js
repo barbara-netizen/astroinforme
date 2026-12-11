@@ -49,7 +49,7 @@ no desarrollarlo, en una nota breve dentro de "contradicciones" que explique por
 ${mitosRecientes.length ? `Para el mito, la pertinencia tiene prioridad sobre la novedad. Mitos usados recientemente o en informes de referencia (es información, no una prohibición): ${mitosRecientes.join("; ")}. Si el mito que mejor condensa la tesis central es uno de ellos, o la misma figura con otro nombre (griego o romano), elegilo igual y completá "mito.repeticion" con una razón de esta carta: qué condensa que ninguno de los otros considerados condensa. No elijas un mito menos pertinente solo para no repetir.\n\n` : ""}CARTA CALCULADA (astroinforme.chart/v1):
 ${carta}`;
 
-export const PROMPT_INFORME = ({ idioma, lang, nombre, tratamiento, analisis, carta }) => `FASE B — REDACCIÓN DEL INFORME.
+export const PROMPT_INFORME = ({ idioma, lang, nombre, tratamiento, analisis, carta, glosario = "" }) => `FASE B — REDACCIÓN DEL INFORME.
 Redactá el informe natal completo siguiendo el protocolo, en ${idioma}, en segunda persona, a partir del análisis estructural
 y de la carta calculada. ${nombre}
 ${tratamiento}
@@ -84,7 +84,11 @@ Redacción:
 - El dato técnico no va siempre al final del párrafo ni con la misma fórmula («…sostiene esta lectura», «…es su fuente»,
   «…condensa…»): variá su lugar o omitilo cuando la idea ya quedó fundada.
 - Recuentos por elemento o modalidad («casi todo», «solo un», «predominio»): solo si coinciden con chart.derived.
-- Títulos de sección: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).
+- Títulos de sección: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).${glosario ? `
+  Si un título nombra un factor del glosario que sigue, explicalo entre paréntesis con una o dos de sus palabras clave, las que
+  correspondan a lo que trata la sección, separadas por « · » (por ejemplo: «Saturno del lado del otro (palabra · palabra)», con palabras tomadas del glosario).
+  Los aspectos no se nombran en los títulos. Glosario:
+${glosario}` : ""}
 - Hipótesis y preguntas biográficas: variá cómo las marcás (condicional, «puede que», «es posible que») y no cierres cada pregunta
   con la misma fórmula («solo vos podés…», «la carta no puede responderlo»); «la carta sugiere», como mucho dos veces en todo el informe.
 - Mito: la versión de las fuentes clásicas, solo la escena necesaria. Si dudás de un detalle, omitilo; no agregues hechos ni motivos.

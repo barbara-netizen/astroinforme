@@ -58,6 +58,15 @@ const TECH_HEADING = {
   de: /\b(?:Merkur|Venus|Mars|Jupiter|Saturn|Uranus|Neptun|Pluto|Chiron|Aszendent|Medium Coeli|Deszendent|Widder|Stier|Zwillinge|Krebs|Jungfrau|Waage|Skorpion|Sch[üu]tze|Steinbock|Wassermann|Fische|Haus \d+|\d+\. Haus|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i,
 };
 
+const fold = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+const ASPECT_WORD = /\b(?:cuadratura|oposici[oó]n|conjunci[oó]n|tr[ií]gono|sextil|square|opposition|conjunction|trine|sextile|Quadrat|Opposition|Konjunktion|Trigon|Sextil)\b/i;
+/** Un título técnico está explicado si no nombra aspectos y cada paréntesis trae palabras clave del glosario. */
+function glossed(heading, keys) {
+  if (!keys || ASPECT_WORD.test(heading)) return false;
+  const groups = [...heading.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]);
+  return groups.length > 0 && groups.every((g) => { const w = g.split(/\s*[·,]\s*/).filter(Boolean); return w.length >= 1 && w.length <= 2 && w.every((x) => keys.has(fold(x))); });
+}
+
 const snippet = (text, i, len) => text.slice(Math.max(0, i - 30), Math.min(text.length, i + len + 30)).replace(/\s+/g, " ").trim();
 
 function findAll(text, regexes) {
@@ -67,7 +76,8 @@ function findAll(text, regexes) {
 }
 
 /** Devuelve {ok, issues:[{kind, count, examples}]} para un informe astroinforme.report/v1. */
-export function styleCheck(report) {
+/** opts.glossary: {factor: [palabras clave]} del KV; con glosario, un título técnico se acepta si lo explica entre paréntesis. */
+export function styleCheck(report, opts = {}) {
   const lang = CONTRAST[report && report.language] ? report.language : "es";
   const text = (report.sections || []).map((s) => `${s.heading || ""}\n${s.body_markdown || ""}`).join("\n\n");
   const issues = [];
@@ -80,8 +90,9 @@ export function styleCheck(report) {
     if (hits.length > g.max) issues.push({ kind: "skeleton", label: g.label, max: g.max, count: hits.length, examples: hits.slice(0, 6).map((h) => snippet(text, h.i, h.s.length)) });
   }
   const techHeading = (h) => TECH_HEADING[lang].test(h) || (lang === "es" && /(?:\s(?:Sol|Luna|Leo|Libra)|^(?:Sol|Luna))(?![\p{L}])/u.test(h));
-  const tech = (report.sections || []).filter((s) => s && s.id !== "myth" && typeof s.heading === "string" && techHeading(s.heading)).map((s) => s.heading);
-  if (tech.length) issues.push({ kind: "technical_heading", count: tech.length, examples: tech.slice(0, 6) });
+  const keys = opts.glossary ? new Set(Object.values(opts.glossary).flat().map(fold)) : null;
+  const tech = (report.sections || []).filter((s) => s && s.id !== "myth" && typeof s.heading === "string" && techHeading(s.heading) && !glossed(s.heading, keys)).map((s) => s.heading);
+  if (tech.length) issues.push({ kind: "technical_heading", count: tech.length, glossary: !!keys, examples: tech.slice(0, 6) });
   return { ok: issues.length === 0, issues };
 }
 
@@ -90,7 +101,7 @@ export function describeStyle(style) {
   return style.issues.map((i) => i.kind === "skeleton"
     ? `- Fórmula que se repite entre informes (${i.label}): aparece ${i.count} ${i.count === 1 ? "vez" : "veces"}; ${i.max ? `como mucho ${i.max}` : "no la uses"}. Reescribí esos pasajes con otra construcción, propia de esta carta, sin reemplazarla por otra fórmula fija. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`
     : i.kind === "technical_heading"
-    ? `- Títulos de sección que nombran planetas, signos, casas o aspectos (${i.count}). Reescribí cada título para que describa la experiencia; el dato técnico, si hace falta, va en el cuerpo:\n${i.examples.map((e) => `  «${e}»`).join("\n")}`
+    ? `- Títulos de sección que nombran planetas, signos, casas o aspectos (${i.count}). Reescribí cada título para que describa la experiencia; el dato técnico, si hace falta, va en el cuerpo${i.glossary ? ". También podés conservar el factor y explicarlo entre paréntesis con una o dos palabras clave del glosario (los aspectos no van en títulos)" : ""}:\n${i.examples.map((e) => `  «${e}»`).join("\n")}`
     : i.kind === "contrast_formula"
     ? `- La fórmula de contraste «no X, sino Y» (o «esto no significa…») aparece ${i.count} veces; el protocolo pide no usarla como recurso habitual. Reescribí esos pasajes afirmando directamente la interpretación. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`
     : `- Frases hechas o lenguaje de horóscopo, autoayuda o diagnóstico (${i.count}). Reemplazalas por una formulación precisa y propia de esta carta. Ejemplos:\n${i.examples.map((e) => `  «…${e}…»`).join("\n")}`).join("\n");
