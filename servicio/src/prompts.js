@@ -35,7 +35,9 @@ Antes de responder, hacé dos pasadas: forma general de la carta y revisión pla
 central necesita al menos dos indicadores distintos. Una tesis relaciona factores entre sí: una posición aislada no es una tesis. Si no podés
 completar "especificidad" sin repetir el significado de manual de una posición, la tesis es genérica: descartala y anotala en
 "lecturas_descartadas". No asocies un símbolo con un hecho de la vida (padre, madre, infancia, pérdidas, enfermedad): eso va en
-"preguntas_biograficas". El mito se elige después de las tesis y debe condensar la tesis central, no un planeta. Priorizá los aspectos más cerrados y usá chart.derived.structure si existe. Considerá tres
+"preguntas_biograficas". El mito se elige después de las tesis y debe condensar la tesis central, no un planeta.
+Si la tesis central describe un deseo que se desvía, da un rodeo o se convierte en otra cosa, sostenela con dos indicadores
+independientes y escribí en "lectura_alternativa" una lectura que no sea de desvío; quedate con la que mejor explique el conjunto de la carta. Priorizá los aspectos más cerrados y usá chart.derived.structure si existe. Considerá tres
 mitos y explicá por qué elegís uno.
 Usá exclusivamente los datos del JSON. Nada de memoria ni cálculos propios. Si la hora es desconocida, no uses casas ni ángulos.
 Con hora desconocida, la Luna está calculada a las 12:00 y pudo estar unos 6° antes o después: no la cuentes entre los aspectos más cerrados
@@ -47,7 +49,7 @@ no desarrollarlo, en una nota breve dentro de "contradicciones" que explique por
 ${mitosRecientes.length ? `Para el mito, la pertinencia tiene prioridad sobre la novedad. Mitos usados recientemente o en informes de referencia (es información, no una prohibición): ${mitosRecientes.join("; ")}. Si el mito que mejor condensa la tesis central es uno de ellos, o la misma figura con otro nombre (griego o romano), elegilo igual y completá "mito.repeticion" con una razón de esta carta: qué condensa que ninguno de los otros considerados condensa. No elijas un mito menos pertinente solo para no repetir.\n\n` : ""}CARTA CALCULADA (astroinforme.chart/v1):
 ${carta}`;
 
-export const PROMPT_INFORME = ({ idioma, lang, nombre, tratamiento, analisis, carta }) => `FASE B — REDACCIÓN DEL INFORME.
+export const PROMPT_INFORME = ({ idioma, lang, nombre, tratamiento, analisis, carta, glosario = "" }) => `FASE B — REDACCIÓN DEL INFORME.
 Redactá el informe natal completo siguiendo el protocolo, en ${idioma}, en segunda persona, a partir del análisis estructural
 y de la carta calculada. ${nombre}
 ${tratamiento}
@@ -71,16 +73,27 @@ Redacción:
 - Jerga: en cada párrafo, primero la experiencia; el dato astrológico va después, una sola vez y solo si sostiene la idea. Apuntá a
   15 términos técnicos o menos cada mil palabras. No enumeres posiciones ni recorras cadenas de regencias en el texto.
 - Cada sección agrega algo que las anteriores no dijeron. La síntesis integra sin resumir. Si una idea ya se dijo, no la repitas con otras palabras.
+- Las preguntas del protocolo para la síntesis orientan qué integrar; no las conviertas en frases del texto. Nada de «en vos conviven…»,
+  «en tu carta viven…» ni «lo que reconocés (fácilmente) como propio»: nombrá directamente esas fuerzas, esa parte y esa sombra con lo propio de esta carta.
 - Enumeraciones solo cuando cada elemento nombra algo distinto y propio de esta carta; nada de series de tres adjetivos o sustantivos abstractos.
 - Sin muletillas ni modismos de texto genérico (por ejemplo: «no es casualidad», «en definitiva», «de alguna manera», «la clave está en»,
-  «te invita a», «un delicado equilibrio», «no solo… sino también»). Sin metáforas de viaje, danza, tapiz, brújula o faro.
+  «te invita a», «un delicado equilibrio», «no solo… sino también», «lo singular es que»). Sin metáforas de viaje, danza, tapiz, brújula o faro.
 - Mecanismo, defensa, costo, recurso y lectura alternativa son herramientas del análisis, no una plantilla de sección: contalos
   solo donde cambian lo que la persona puede entender de sí, integrados en el relato. En todo el informe: como mucho tres
   preguntas y dos lecturas alternativas; no abras párrafos con «La defensa…» ni «El costo…».
 - El dato técnico no va siempre al final del párrafo ni con la misma fórmula («…sostiene esta lectura», «…es su fuente»,
   «…condensa…»): variá su lugar o omitilo cuando la idea ya quedó fundada.
 - Recuentos por elemento o modalidad («casi todo», «solo un», «predominio»): solo si coinciden con chart.derived.
+- Títulos de sección: describen la experiencia, sin nombrar planetas, signos, casas ni aspectos (el dato va en el cuerpo, si hace falta).${glosario ? `
+  Si un título nombra un factor o un aspecto del glosario que sigue, explicalo entre paréntesis con una o dos de sus palabras clave,
+  las que correspondan a lo que trata la sección, separadas por « · » (por ejemplo: «Saturno del lado del otro (palabra · palabra)»,
+  con palabras tomadas del glosario). Glosario:
+${glosario}` : ""}
+- Hipótesis y preguntas biográficas: variá cómo las marcás (condicional, «puede que», «es posible que») y no cierres cada pregunta
+  con la misma fórmula («solo vos podés…», «la carta no puede responderlo»); «la carta sugiere», como mucho dos veces en todo el informe.
 - Mito: la versión de las fuentes clásicas, solo la escena necesaria. Si dudás de un detalle, omitilo; no agregues hechos ni motivos.
+  Separá el relato de tu interpretación con el cambio de párrafo o de tiempo verbal, sin anunciarla («lo que sigue es mi lectura»,
+  «leo en esta escena», «así leo la escena»).
   Si "mito_descartado" figura en el análisis, usá el mito de "mito" y no menciones el descartado.
 No incluyas dedicatoria ni ninguna sección dirigida a la persona después del corolario mitológico.
 Reglas para technical_references_used: incluí cada posición, ángulo y aspecto que el texto menciona, con los valores exactos del

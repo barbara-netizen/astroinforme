@@ -42,7 +42,13 @@ assert.equal(a.biography.length, 0);
 
 // 6. jerga: un párrafo cargado de términos técnicos pide corrección
 a = proseAudit(rep("Sol en Cáncer en casa nueve en oposición a Saturno en Capricornio, con Luna en Aries y Marte junto al Descendente."), payload);
-assert.ok(a.jargon.per1000 > 20); assert.ok(!a.fix.includes("jargon")); assert.ok(a.notes.includes("jargon"));
+assert.ok(a.jargon.per1000 > 35); assert.ok(a.fix.includes("jargon")); assert.ok(a.notes.includes("jargon")); // 2.7.1: más de 35 corrige
+{ // entre 20 y 35: solo se registra
+  const plano = "Cuando una conversación se tensa preferís esperar y ordenar lo que sentís antes de responder. ".repeat(9);
+  const b = proseAudit(rep(plano + "Saturno pesa en esa demora."), payload);
+  if (b.jargon.per1000 > 20 && b.jargon.per1000 <= 35) { assert.ok(!b.fix.includes("jargon")); assert.ok(b.notes.includes("jargon")); }
+  else assert.ok(!b.fix.includes("jargon"));
+}
 
 // 7. modismos de texto genérico y «no solo… sino también»
 a = proseAudit(rep("No es casualidad que esto pase. En definitiva, de alguna manera es un delicado equilibrio. No solo pensás, sino también sentís."), payload);
