@@ -639,7 +639,7 @@ function renderPrices(providers, selling, paused) {
   const loc = { es: "es-AR", de: "de-DE", en: "en-US" }[L.getLang()] || "es-AR";
   const fmt = (v, cur) => { const n = Number(v); if (!(n > 0)) return null;
     const num = n.toLocaleString(loc, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
-    return cur === "ARS" ? "$ " + num : "US$ " + num; };
+    return cur === "ARS" ? `$ ${num} (${t("price.ars")})` : "US$ " + num; };
   const ars = fmt(pr.ARS, "ARS"), usd = fmt(pr.USD, "USD"), parts = [];
   if (ars) parts.push(t("buy.prices.ar").replace("{p}", ars));
   if (usd) parts.push(t("buy.prices.world").replace("{p}", usd) + (providers.includes("dodo") || !selling ? "" : " " + t("buy.prices.soon")));
