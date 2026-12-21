@@ -2,6 +2,7 @@
 export const PRINT_TEXTS = {
  "es": {
   "title": "Cómo imprimir y armar tu informe",
+  "notes": "Para tus notas",
   "intro": "Este archivo se imprime en hojas A4 que, dobladas al medio, forman un cuadernillo de 14,8 × 21 cm. Tiene {last} páginas: esta, con las instrucciones, y las dos caras de {sheets} hojas A4 apaisadas, una para las tapas y {inner} para el interior. Cada hoja lleva cuatro páginas del informe y se dobla al medio.",
   "needH": "Qué hace falta",
   "need": [
@@ -13,10 +14,10 @@ export const PRINT_TEXTS = {
   "printH": "1. Imprimir",
   "print": [
    "Imprimí desde la página 2 hasta la {last}. Esta primera página no hace falta.",
-   "En A4 horizontal, a doble faz volteando por el lado largo.",
+   "En A4 horizontal, a doble faz volteando por el lado corto (en algunas impresoras se llama «encuadernación por el borde corto»).",
    "Tamaño real o «100 %». No elijas «ajustar a la página».",
    "Las páginas 2 y 3 son las tapas: van en el papel de 300 g. Si la impresora no lo toma a doble faz, imprimí la página 2, dala vuelta a mano e imprimí la 3. Las páginas 4 a {last} son el interior.",
-   "Antes de imprimir todo, probá con una hoja del interior: doblada al medio, las dos caras tienen que quedar derechas y en orden."
+   "Antes de imprimir todo, probá con una hoja del interior: doblada al medio, las dos caras tienen que quedar derechas y en orden. Si la cara de atrás sale cabeza abajo, cambiá a la otra opción de volteo."
   ],
   "foldH": "2. Doblar y ordenar",
   "fold": [
@@ -29,12 +30,13 @@ export const PRINT_TEXTS = {
   "bind": [
    "Abrochado: abrí el cuadernillo por el centro y poné dos broches en el doblez, a unos 5 cm de arriba y de abajo. Hace falta una abrochadora de brazo largo.",
    "Anillado: pedí en la fotocopiadora que corten el doblez y anillen por el margen izquierdo. Con anillado, el cuadernillo se abre del todo y queda plano.",
-   "Si querés, emparejá el borde abierto con un corte de 1 o 2 mm: con varias hojas, las del centro sobresalen un poco."
+   "Si querés, emparejá el borde abierto con un corte de 1 o 2 mm: con varias hojas, las del centro sobresalen un poco. Las últimas páginas, si quedaron libres, tienen renglones para tus notas."
   ],
   "contact": "Si algo no sale bien, escribime: gutierrez.barbarita@gmail.com · Bárbara Gutiérrez"
  },
  "de": {
   "title": "So druckst und bindest du deinen Bericht",
+  "notes": "Für deine Notizen",
   "intro": "Diese Datei wird auf A4-Blätter gedruckt, die in der Mitte gefaltet ein Heft von 14,8 × 21 cm ergeben. Sie hat {last} Seiten: diese mit der Anleitung und die beiden Seiten von {sheets} A4-Blättern im Querformat, eines für den Umschlag und {inner} für den Innenteil. Jedes Blatt trägt vier Seiten des Berichts und wird in der Mitte gefaltet.",
   "needH": "Was du brauchst",
   "need": [
@@ -46,10 +48,10 @@ export const PRINT_TEXTS = {
   "printH": "1. Drucken",
   "print": [
    "Drucke die Seiten 2 bis {last}. Diese erste Seite brauchst du nicht.",
-   "A4 quer, beidseitig, Wenden an der langen Kante.",
+   "A4 quer, beidseitig, Wenden an der kurzen Kante (bei manchen Druckern „Bindung an der kurzen Kante“).",
    "Tatsächliche Größe oder „100 %“. Nicht „An Seite anpassen“ wählen.",
    "Die Seiten 2 und 3 sind der Umschlag: auf das 300-g-Papier. Wenn der Drucker es nicht beidseitig einzieht, drucke Seite 2, wende das Blatt von Hand und drucke Seite 3. Die Seiten 4 bis {last} sind der Innenteil.",
-   "Drucke zuerst ein Probeblatt des Innenteils: in der Mitte gefaltet müssen beide Seiten gerade und in der richtigen Reihenfolge stehen."
+   "Drucke zuerst ein Probeblatt des Innenteils: in der Mitte gefaltet müssen beide Seiten gerade und in der richtigen Reihenfolge stehen. Steht die Rückseite auf dem Kopf, wähle die andere Wende-Option."
   ],
   "foldH": "2. Falten und ordnen",
   "fold": [
@@ -62,12 +64,13 @@ export const PRINT_TEXTS = {
   "bind": [
    "Heften: Öffne das Heft in der Mitte und setze zwei Klammern in den Falz, etwa 5 cm von oben und unten. Dafür brauchst du einen Heftapparat mit langem Arm.",
    "Spiralbindung: Lass im Copyshop den Falz abschneiden und am linken Rand binden. So lässt sich das Heft ganz flach öffnen.",
-   "Wenn du willst, schneide die offene Kante 1 bis 2 mm nach: bei mehreren Blättern stehen die mittleren etwas vor."
+   "Wenn du willst, schneide die offene Kante 1 bis 2 mm nach: bei mehreren Blättern stehen die mittleren etwas vor. Die letzten Seiten haben, wenn sie frei geblieben sind, Linien für deine Notizen."
   ],
   "contact": "Wenn etwas nicht klappt, schreib mir: gutierrez.barbarita@gmail.com · Bárbara Gutiérrez"
  },
  "en": {
   "title": "How to print and bind your report",
+  "notes": "For your notes",
   "intro": "This file prints on A4 sheets that, folded in half, make a 14.8 × 21 cm booklet. It has {last} pages: this one, with the instructions, and both sides of {sheets} landscape A4 sheets, one for the covers and {inner} for the inside. Each sheet carries four pages of the report and is folded in half.",
   "needH": "What you need",
   "need": [
@@ -79,10 +82,10 @@ export const PRINT_TEXTS = {
   "printH": "1. Print",
   "print": [
    "Print pages 2 to {last}. You do not need this first page.",
-   "A4 landscape, double-sided, flipping on the long edge.",
+   "A4 landscape, double-sided, flipping on the short edge (some printers call it “short-edge binding”).",
    "Actual size or “100 %”. Do not choose “fit to page”.",
    "Pages 2 and 3 are the covers: print them on the 300 gsm paper. If the printer will not take it double-sided, print page 2, turn the sheet over by hand and print page 3. Pages 4 to {last} are the inside.",
-   "Before printing everything, try one inside sheet: folded in half, both sides should be upright and in order."
+   "Before printing everything, try one inside sheet: folded in half, both sides should be upright and in order. If the back comes out upside down, switch to the other flip option."
   ],
   "foldH": "2. Fold and collate",
   "fold": [
@@ -95,7 +98,7 @@ export const PRINT_TEXTS = {
   "bind": [
    "Stapled: open the booklet at the centre and put two staples in the fold, about 5 cm from the top and bottom. You need a long-reach stapler.",
    "Spiral binding: ask the print shop to cut the fold and bind along the left margin. The booklet then opens fully flat.",
-   "If you like, trim the open edge by 1 or 2 mm: with several sheets, the middle ones stick out a little."
+   "If you like, trim the open edge by 1 or 2 mm: with several sheets, the middle ones stick out a little. Any pages left free at the end have lines for your notes."
   ],
   "contact": "If anything goes wrong, write to me: gutierrez.barbarita@gmail.com · Bárbara Gutiérrez"
  }

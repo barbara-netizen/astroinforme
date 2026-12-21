@@ -1121,7 +1121,7 @@ async function savePdf(e, booklet = false, bw = false) {
   try {
     L.setLang(lang); const data = pdfData(lang); L.setLang(ui);
     const { makePdf, makeBooklet } = await import("./report_pdf.js");
-    if (booklet) { data.print = (await import("./print_texts.js")).PRINT_TEXTS[lang]; data.back = V.pdfArt("brand_guardian"); }
+    if (booklet) { data.print = (await import("./print_texts.js")).PRINT_TEXTS[lang]; }
     const blob = booklet ? await makeBooklet(data, { bw }) : await makePdf(data);
     const a = document.createElement("a");
     const slug = (state.last.f.first || "informe").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "informe";

@@ -150,7 +150,7 @@ export async function makePdf(data, opts = {}) {
   const half = Math.ceil(data.tech.asp.length / 2), col = (rows) => table(data.tech.aspHead, rows, ["*", 30]);
   content.push({ text: data.tech.h, style: "h2", margin: [0, 0, 0, 10], pageBreak: "before" });
   const wheelStack = [data.tech.wheel ? { image: await wheelImage(data.tech.wheel), width: G.wheel, alignment: "center" } : { text: "" }, { text: data.tech.legend || "", style: "caption", alignment: "center", margin: [0, 0, 0, 6] }, { text: data.tech.angles || "", style: "meta", alignment: "center" }];
-  if (a5) content.push({ stack: wheelStack, margin: [0, 0, 0, 10] }, { stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)], margin: [0, 0, 0, 12], pageBreak: "before" });
+  if (a5) content.push({ stack: wheelStack, margin: [0, 0, 0, 10] }, { stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)], margin: [0, 0, 0, 12] });
   else content.push({ columns: [
     { width: G.wheel, stack: wheelStack },
     { width: "*", stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)] },
@@ -207,13 +207,21 @@ async function coverBytes(data, images) {
     { text: data.kind, fontSize: 9, color: MUTED, margin: [0, 0, 0, 22] },
   ];
   if (data.entry) { const [aw, ah] = data.entry.size, sc = Math.min(w / aw, 230 / ah); front.push({ image: images[data.entry.file], width: aw * sc, height: ah * sc, alignment: "center" }); }
-  const back = [{ text: " ", margin: [0, 380, 0, 0] }];
-  if (data.back) { const [aw, ah] = data.back.size, sc = Math.min(150 / aw, 120 / ah); back.splice(0, 1, { image: images[data.back.file], width: aw * sc, height: ah * sc, alignment: "center", margin: [0, 250, 0, 14] }); }
+  // contratapa solo con texto: la obra de la marca ya acompaña al mito en el interior
+  const back = [{ text: " ", margin: [0, 400, 0, 0] }];
   back.push({ text: "AsterOrbis", font: "Display", fontSize: 12, characterSpacing: 2.4, color: MUTED, alignment: "center", margin: [0, 0, 0, 6] },
     { text: "asterorbis.com", fontSize: 9, color: MUTED, alignment: "center", margin: [0, 0, 0, 3] },
     { text: data.credit || "", fontSize: 8, color: MUTED, alignment: "center" });
   return pdfBytes({ pageSize: { width: A5.PW, height: A5.PH }, pageMargins: [44, 56, 44, 44], defaultStyle: { font: "Body", color: INK },
     content: [{ stack: front }, { stack: back, pageBreak: "before" }, { text: "", pageBreak: "before" }, { text: "", pageBreak: "before" }] });
+}
+
+// página de notas: título chico arriba y renglones finos hasta el pie
+async function notesBytes(label) {
+  const A5 = GEO.a5, w = A5.PW - 2 * 40, top = 86, gap = 22, lines = [];
+  for (let y = top; y < A5.PH - 60; y += gap) lines.push({ type: "line", x1: 0, y1: y, x2: w, y2: y, lineWidth: 0.4, lineColor: "#b9bdb8" });
+  return pdfBytes({ pageSize: { width: A5.PW, height: A5.PH }, pageMargins: [40, 40, 40, 40], defaultStyle: { font: "Body", color: INK },
+    content: [{ text: label || "", font: "Display", italics: true, fontSize: 11, color: MUTED, margin: [0, 0, 0, 0] }, { canvas: lines, absolutePosition: { x: 40, y: 0 } }] });
 }
 
 async function instructionsBytes(T, sheets) {
@@ -235,7 +243,7 @@ async function instructionsBytes(T, sheets) {
     content: [{ columns: [{ width: "*", stack: col1 }, { width: "*", stack: col2 }], columnGap: 30 }] });
 }
 
-/** Cuadernillo para imprimir. data: como makePdf, más data.print (textos de las instrucciones) y data.back (obra de la contratapa).
+/** Cuadernillo para imprimir. data: como makePdf, más data.print (textos de las instrucciones y de las páginas de notas).
  *  opts.bw: versión en blanco y negro (obras y rueda en grises, grises claros oscurecidos). */
 export async function makeBooklet(data, opts = {}) {
   await loadLib(); await loadPdfLib();
@@ -251,8 +259,10 @@ export async function makeBooklet(data, opts = {}) {
   for (const p of await out.copyPages(ins, [0])) out.addPage(p);
   const pages = await out.embedPdf(src, src.getPageIndices());
   const cv = await out.embedPdf(await PDFDocument.load(cover), [0, 1, 2, 3]);
+  // las páginas que faltan para completar el múltiplo de 4 van al final, con renglones y «Para tus notas» (21-12-2026)
+  const notes = n > n0 ? (await out.embedPdf(await PDFDocument.load(await notesBytes(data.print.notes)), [0]))[0] : null;
   const put = (sheet, pg, right) => { if (pg) sheet.drawPage(pg, { x: right ? SW / 2 : 0, y: 0, width: A5.PW, height: A5.PH }); };
-  const pg = (k) => (k <= n0 ? pages[k - 1] : null); // las páginas que faltan para completar el múltiplo de 4 quedan en blanco, al final
+  const pg = (k) => (k <= n0 ? pages[k - 1] : notes);
   // tapas: afuera, contratapa | tapa; adentro, en blanco
   { const f = out.addPage([SW, SH]); put(f, cv[1], false); put(f, cv[0], true); out.addPage([SW, SH]); }
   for (let s = 1; s <= sheets; s++) {
