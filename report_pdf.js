@@ -41,7 +41,18 @@ async function toGray(src, type = "image/jpeg") {
   const im = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
   const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
   const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-  x.filter = "grayscale(1) contrast(1.12)"; x.drawImage(im, 0, 0);
+  x.filter = "grayscale(1)"; x.drawImage(im, 0, 0); x.filter = "none";
+  // obras que funcionan por el color quedan planas en gris: se estira el rango de cada una (percentiles 1 y 99)
+  // y se aplica una curva suave en S para separar luces y sombras
+  const d = x.getImageData(0, 0, c.width, c.height), px = d.data, hist = new Uint32Array(256);
+  let total = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0) { hist[px[i]]++; total++; }
+  let lo = 0, hi = 255, acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= total * 0.01) { lo = v; break; } }
+  acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= total * 0.01) { hi = v; break; } }
+  const lut = new Uint8ClampedArray(256), span = Math.max(1, hi - lo);
+  for (let v = 0; v < 256; v++) { const t = Math.min(1, Math.max(0, (v - lo) / span)); const sc = t * t * (3 - 2 * t); lut[v] = Math.round(255 * (0.6 * t + 0.4 * sc)); }
+  for (let i = 0; i < px.length; i += 4) { const g = lut[px[i]]; px[i] = px[i + 1] = px[i + 2] = g; }
+  x.putImageData(d, 0, 0);
   return c.toDataURL(type === "image/png" ? "image/png" : "image/jpeg", 0.9);
 }
 let BW = false;
@@ -55,11 +66,20 @@ async function imageData(file) {
 // Geometría: A4 (PDF para guardar) o A5 (cuadernillo para imprimir: una hoja A4 doblada al medio, 21-12-2026).
 const GEO = {
   a4: { PW: 595.28, PH: 841.89, MX: 54, MT: 50, MB: 50, ART: 165, ARTH: 190, GAP: 18, fs: 10.5, title: 26, h2: 16, wheel: 215 },
-  a5: { PW: 419.53, PH: 595.28, MX: 40, MT: 38, MB: 42, ART: 104, ARTH: 130, GAP: 12, fs: 9.6, title: 20, h2: 13.5, wheel: 200 },
+  a5: { PW: 419.53, PH: 595.28, MX: 40, MT: 38, MB: 42, ART: 104, ARTH: 120, GAP: 12, fs: 9.6, title: 20, h2: 13.5, wheel: 175 },
 };
 let G = GEO.a4, W = G.PW - 2 * G.MX;
 
 // obra sin recortar en una columna fija, con su crédito debajo; al lado, el título y el primer párrafo
+// En el cuadernillo A5 (21-12-2026): la obra va con el título al lado y el texto corre debajo a todo el ancho.
+// Así el bloque que no se puede partir es chico y no deja huecos grandes al pie de las páginas.
+function bandA5(art, images, heading) {
+  const [w, h] = art.size, scale = Math.min(G.ART / w, G.ARTH / h);
+  return { columns: [
+    { width: G.ART, stack: [{ image: images[art.file], width: w * scale, height: h * scale, margin: [0, 3, 0, 4] }, { text: art.caption, style: "caption" }] },
+    { width: "*", stack: [heading], margin: [0, 2, 0, 0] },
+  ], columnGap: G.GAP, margin: [0, 14, 0, 8], unbreakable: true };
+}
 function band(art, images, right) {
   const [w, h] = art.size, scale = Math.min(G.ART / w, G.ARTH / h);
   return { columns: [
@@ -131,6 +151,7 @@ export async function makePdf(data, opts = {}) {
   }
   data.sections.forEach((s) => {
     if (s.art) {
+      if (a5) { content.push(bandA5(s.art, images, { text: s.heading, style: "h2", margin: [0, 0, 0, 0] }), ...s.paragraphs.map((text) => ({ text, style: "p" }))); return; }
       const [first, ...rest] = s.paragraphs;
       const right = [{ text: s.heading, style: "h2", margin: [0, 0, 0, 7] }];
       if (first) right.push({ text: first, style: "p" });
@@ -144,18 +165,20 @@ export async function makePdf(data, opts = {}) {
     content.push({ stack: [{ image: images[data.closure.file], width: w * scale, height: h * scale, alignment: "center", margin: [0, 0, 0, 4] }, { text: data.closure.caption, style: "caption", alignment: "center" }], margin: [0, 16, 0, 0], unbreakable: true });
   }
   const who = [{ text: data.author.h, style: "h2", margin: [0, 0, 0, 7] }, { text: data.author.body, style: "p" }, { text: data.author.mother, style: "p" }, { text: data.author.dedication, font: "Display", italics: true, fontSize: 12 }];
-  content.push(data.author.art ? band(data.author.art, images, who) : { stack: who });
+  if (a5 && data.author.art) content.push(bandA5(data.author.art, images, who[0]), ...who.slice(1));
+  else content.push(data.author.art ? band(data.author.art, images, who) : { stack: who });
 
   // datos técnicos, en una sola página
   const half = Math.ceil(data.tech.asp.length / 2), col = (rows) => table(data.tech.aspHead, rows, ["*", 30]);
-  content.push({ text: data.tech.h, style: "h2", margin: [0, 0, 0, 10], pageBreak: "before" });
+  // en el cuadernillo los datos técnicos siguen sin salto forzado (no deja media página vacía); el título no queda solo al pie
+  content.push(a5 ? { text: data.tech.h, style: "h2", margin: [0, 14, 0, 10], headlineLevel: 240 } : { text: data.tech.h, style: "h2", margin: [0, 0, 0, 10], pageBreak: "before" });
   const wheelStack = [data.tech.wheel ? { image: await wheelImage(data.tech.wheel), width: G.wheel, alignment: "center" } : { text: "" }, { text: data.tech.legend || "", style: "caption", alignment: "center", margin: [0, 0, 0, 6] }, { text: data.tech.angles || "", style: "meta", alignment: "center" }];
-  if (a5) content.push({ stack: wheelStack, margin: [0, 0, 0, 10] }, { stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)], margin: [0, 0, 0, 12] });
+  if (a5) content.push({ stack: wheelStack, margin: [0, 0, 0, 10], unbreakable: true }, { stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)], margin: [0, 0, 0, 12] });
   else content.push({ columns: [
     { width: G.wheel, stack: wheelStack },
     { width: "*", stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)] },
   ], columnGap: 18, margin: [0, 0, 0, 14] });
-  content.push({ text: data.tech.aspectsH, style: "h3" });
+  content.push({ text: data.tech.aspectsH, style: "h3", headlineLevel: a5 ? 90 : undefined });
   if (a5) content.push({ stack: [col(data.tech.asp)], margin: [0, 0, 0, 12] });
   else content.push({ columns: [col(data.tech.asp.slice(0, half)), data.tech.asp.length > half ? col(data.tech.asp.slice(half)) : { text: "" }], columnGap: 18, margin: [0, 0, 0, 12] });
   if (data.tech.prov) content.push({ text: data.tech.prov, fontSize: 7.5, lineHeight: 1.25, color: MUTED, margin: [0, 0, 0, 5] });
