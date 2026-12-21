@@ -1112,7 +1112,7 @@ function pdfData(lang) {
     },
   };
 }
-async function savePdf(e) {
+async function savePdf(e, booklet = false, bw = false) {
   const rep = state.lastReport;
   if (!rep || !state.chart || !state.last) return printSheet();
   const btn = e.currentTarget, label = btn.querySelector("span") || btn, was = label.textContent;
@@ -1120,11 +1120,12 @@ async function savePdf(e) {
   const ui = L.getLang(), lang = L.LANGS.includes(rep.language) ? rep.language : ui;
   try {
     L.setLang(lang); const data = pdfData(lang); L.setLang(ui);
-    const { makePdf } = await import("./report_pdf.js");
-    const blob = await makePdf(data);
+    const { makePdf, makeBooklet } = await import("./report_pdf.js");
+    if (booklet) { data.print = (await import("./print_texts.js")).PRINT_TEXTS[lang]; }
+    const blob = booklet ? await makeBooklet(data, { bw }) : await makePdf(data);
     const a = document.createElement("a");
     const slug = (state.last.f.first || "informe").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "informe";
-    a.href = URL.createObjectURL(blob); a.download = `asterorbis-${slug}.pdf`;
+    a.href = URL.createObjectURL(blob); a.download = `asterorbis-${slug}${booklet ? (bw ? "-para-imprimir-byn" : "-para-imprimir-color") : ""}.pdf`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     state.pdfSaved = true;
@@ -1309,6 +1310,8 @@ function init() {
   $("#btn-print").addEventListener("click", savePdf);
   $("#btn-print-2").addEventListener("click", savePdf);
   $("#btn-print-3").addEventListener("click", savePdf);
+  $("#btn-booklet").addEventListener("click", (e) => savePdf(e, true));
+  $("#btn-booklet-bw").addEventListener("click", (e) => savePdf(e, true, true));
   $("#btn-print-chart").addEventListener("click", printSheet);
   $("#btn-edit").addEventListener("click", () => setScreen("form"));
   // aviso al salir si hay un informe sin guardar (no aplica a la muestra)
