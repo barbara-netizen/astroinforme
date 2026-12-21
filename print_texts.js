@@ -2,7 +2,7 @@
 export const PRINT_TEXTS = {
  "es": {
   "title": "Cómo imprimir y armar tu informe",
-  "intro": "Este archivo arma tu informe como un cuadernillo de media hoja A4 (14,8 × 21 cm). Tiene {last} páginas: esta, con las instrucciones, y las dos caras de {sheets} hojas A4 apaisadas, una para las tapas y {inner} para el interior. Cada hoja lleva cuatro páginas del informe y se dobla al medio.",
+  "intro": "Este archivo se imprime en hojas A4 que, dobladas al medio, forman un cuadernillo de 14,8 × 21 cm. Tiene {last} páginas: esta, con las instrucciones, y las dos caras de {sheets} hojas A4 apaisadas, una para las tapas y {inner} para el interior. Cada hoja lleva cuatro páginas del informe y se dobla al medio.",
   "needH": "Qué hace falta",
   "need": [
    "1 hoja A4 de papel de 300 g (cartulina o ilustración mate) para las tapas.",
@@ -35,7 +35,7 @@ export const PRINT_TEXTS = {
  },
  "de": {
   "title": "So druckst und bindest du deinen Bericht",
-  "intro": "Diese Datei setzt deinen Bericht als Heft im Format A5 (14,8 × 21 cm). Sie hat {last} Seiten: diese mit der Anleitung und die beiden Seiten von {sheets} A4-Blättern im Querformat, eines für den Umschlag und {inner} für den Innenteil. Jedes Blatt trägt vier Seiten des Berichts und wird in der Mitte gefaltet.",
+  "intro": "Diese Datei wird auf A4-Blätter gedruckt, die in der Mitte gefaltet ein Heft von 14,8 × 21 cm ergeben. Sie hat {last} Seiten: diese mit der Anleitung und die beiden Seiten von {sheets} A4-Blättern im Querformat, eines für den Umschlag und {inner} für den Innenteil. Jedes Blatt trägt vier Seiten des Berichts und wird in der Mitte gefaltet.",
   "needH": "Was du brauchst",
   "need": [
    "1 A4-Blatt Papier mit 300 g/m² (Karton oder mattes Bilderdruckpapier) für den Umschlag.",
@@ -68,7 +68,7 @@ export const PRINT_TEXTS = {
  },
  "en": {
   "title": "How to print and bind your report",
-  "intro": "This file lays out your report as an A5 booklet (14.8 × 21 cm). It has {last} pages: this one, with the instructions, and both sides of {sheets} landscape A4 sheets, one for the covers and {inner} for the inside. Each sheet carries four pages of the report and is folded in half.",
+  "intro": "This file prints on A4 sheets that, folded in half, make a 14.8 × 21 cm booklet. It has {last} pages: this one, with the instructions, and both sides of {sheets} landscape A4 sheets, one for the covers and {inner} for the inside. Each sheet carries four pages of the report and is folded in half.",
   "needH": "What you need",
   "need": [
    "1 A4 sheet of 300 gsm paper (card or matt art paper) for the covers.",
