@@ -7,7 +7,7 @@ export const PRINT_TEXTS = {
   "need": [
    "1 hoja A4 de papel de 300 g (cartulina o ilustración mate) para las tapas.",
    "{inner} hojas A4 para el interior, del papel que elijas. Con papel de 100 g o más, la otra cara no se transparenta.",
-   "Impresora a color o una fotocopiadora que imprima doble faz. Muchas impresoras de casa no toman papel de 300 g: las tapas conviene imprimirlas en una fotocopiadora.",
+   "Una impresora o una fotocopiadora que imprima doble faz, a color o en blanco y negro según la versión. Muchas impresoras de casa no toman papel de 300 g: las tapas conviene imprimirlas en una fotocopiadora.",
    "Para encuadernar: una abrochadora de brazo largo, o el anillado de la fotocopiadora."
   ],
   "printH": "1. Imprimir",
@@ -40,7 +40,7 @@ export const PRINT_TEXTS = {
   "need": [
    "1 A4-Blatt Papier mit 300 g/m² (Karton oder mattes Bilderdruckpapier) für den Umschlag.",
    "{inner} A4-Blätter für den Innenteil, Papier nach Wahl. Ab 100 g/m² scheint die Rückseite nicht durch.",
-   "Einen Farbdrucker oder einen Copyshop, der beidseitig druckt. Viele Heimdrucker nehmen kein 300-g-Papier: den Umschlag am besten im Copyshop drucken.",
+   "Einen Drucker oder einen Copyshop, der beidseitig druckt, in Farbe oder Schwarz-Weiß je nach Version. Viele Heimdrucker nehmen kein 300-g-Papier: den Umschlag am besten im Copyshop drucken.",
    "Zum Binden: einen Heftapparat mit langem Arm oder eine Spiralbindung im Copyshop."
   ],
   "printH": "1. Drucken",
@@ -73,7 +73,7 @@ export const PRINT_TEXTS = {
   "need": [
    "1 A4 sheet of 300 gsm paper (card or matt art paper) for the covers.",
    "{inner} A4 sheets for the inside, on paper of your choice. At 100 gsm or more, the other side does not show through.",
-   "A colour printer, or a print shop that prints double-sided. Many home printers do not take 300 gsm paper: the covers are best printed at a print shop.",
+   "A printer or a print shop that prints double-sided, in colour or black and white depending on the version. Many home printers do not take 300 gsm paper: the covers are best printed at a print shop.",
    "To bind: a long-reach stapler, or spiral binding at the print shop."
   ],
   "printH": "1. Print",

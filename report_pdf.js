@@ -2,7 +2,9 @@
 // La biblioteca y las fuentes se cargan recién cuando alguien pide el PDF. El texto queda como texto: se puede buscar y copiar.
 
 const base = new URL(".", import.meta.url);
-const INK = "#1c2230", MUTED = "#5d6573", LINE = "#c9cdc6";
+const INK = "#1c2230", LINE = "#c9cdc6";
+// en blanco y negro, los grises claros (créditos, números, letra chica) se oscurecen para que no se pierdan al imprimir
+let MUTED = "#5d6573";
 const FONTS = { "bodoni-500.ttf": 1, "bodoni-500-italic.ttf": 1, "source-sans-400.ttf": 1, "source-sans-600.ttf": 1 };
 
 let ready = null;
@@ -34,10 +36,20 @@ function toBase64(bytes) {
   return btoa(s);
 }
 
+// copia en escala de grises (versión en blanco y negro del cuadernillo), con un poco más de contraste
+async function toGray(src, type = "image/jpeg") {
+  const im = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+  const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.filter = "grayscale(1) contrast(1.12)"; x.drawImage(im, 0, 0);
+  return c.toDataURL(type === "image/png" ? "image/png" : "image/jpeg", 0.9);
+}
+let BW = false;
 async function imageData(file) {
   const r = await fetch(new URL(file, base)); if (!r.ok) throw new Error("pdf_image");
   const type = r.headers.get("content-type") || "image/jpeg";
-  return `data:${type.split(";")[0]};base64,${toBase64(new Uint8Array(await r.arrayBuffer()))}`;
+  const url = `data:${type.split(";")[0]};base64,${toBase64(new Uint8Array(await r.arrayBuffer()))}`;
+  return BW ? toGray(url, type.split(";")[0]) : url;
 }
 
 // Geometría: A4 (PDF para guardar) o A5 (cuadernillo para imprimir: una hoja A4 doblada al medio, 21-12-2026).
@@ -90,13 +102,15 @@ async function wheelImage(svg) {
       x.stroke();
     }
   } finally { if (theme === null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", theme); }
-  return c.toDataURL("image/jpeg", 0.92);
+  const url = c.toDataURL("image/jpeg", 0.92);
+  return BW ? toGray(url) : url;
 }
 
 /** data: ver savePdf en app.js. Devuelve un Blob (opts.format: "a4" o "a5"; opts.bytes: Uint8Array en lugar de Blob). */
 export async function makePdf(data, opts = {}) {
   await loadLib();
   G = GEO[opts.format] || GEO.a4; W = G.PW - 2 * G.MX;
+  BW = !!opts.bw; MUTED = BW ? "#33373f" : "#5d6573";
   const a5 = G === GEO.a5;
   const arts = [data.entry, ...data.sections.map((s) => s.art), data.closure, data.author.art].filter(Boolean);
   const files = [...new Set(arts.map((a) => a.file))];
@@ -221,10 +235,11 @@ async function instructionsBytes(T, sheets) {
     content: [{ columns: [{ width: "*", stack: col1 }, { width: "*", stack: col2 }], columnGap: 30 }] });
 }
 
-/** Cuadernillo para imprimir. data: como makePdf, más data.print (textos de las instrucciones) y data.back (obra de la contratapa). */
-export async function makeBooklet(data) {
+/** Cuadernillo para imprimir. data: como makePdf, más data.print (textos de las instrucciones) y data.back (obra de la contratapa).
+ *  opts.bw: versión en blanco y negro (obras y rueda en grises, grises claros oscurecidos). */
+export async function makeBooklet(data, opts = {}) {
   await loadLib(); await loadPdfLib();
-  const inner = await makePdf(data, { format: "a5", bytes: true, noHead: true });
+  const inner = await makePdf(data, { format: "a5", bytes: true, noHead: true, bw: !!opts.bw });
   const images = {};
   for (const a of [data.entry, data.back].filter(Boolean)) images[a.file] ||= await imageData(a.file);
   const cover = await coverBytes(data, images);
@@ -244,5 +259,7 @@ export async function makeBooklet(data) {
     const f = out.addPage([SW, SH]); put(f, pg(n + 2 - 2 * s), false); put(f, pg(2 * s - 1), true);
     const b = out.addPage([SW, SH]); put(b, pg(2 * s), false); put(b, pg(n + 1 - 2 * s), true);
   }
-  return new Blob([await out.save()], { type: "application/pdf" });
+  const blob = new Blob([await out.save()], { type: "application/pdf" });
+  BW = false; MUTED = "#5d6573";
+  return blob;
 }
