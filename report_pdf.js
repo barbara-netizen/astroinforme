@@ -40,15 +40,20 @@ async function imageData(file) {
   return `data:${type.split(";")[0]};base64,${toBase64(new Uint8Array(await r.arrayBuffer()))}`;
 }
 
-const PW = 595.28, PH = 841.89, MX = 54, MT = 50, MB = 50, W = PW - 2 * MX, ART = 165;
+// Geometría: A4 (PDF para guardar) o A5 (cuadernillo para imprimir: una hoja A4 doblada al medio, 21-12-2026).
+const GEO = {
+  a4: { PW: 595.28, PH: 841.89, MX: 54, MT: 50, MB: 50, ART: 165, ARTH: 190, GAP: 18, fs: 10.5, title: 26, h2: 16, wheel: 215 },
+  a5: { PW: 419.53, PH: 595.28, MX: 40, MT: 38, MB: 42, ART: 104, ARTH: 130, GAP: 12, fs: 9.6, title: 20, h2: 13.5, wheel: 200 },
+};
+let G = GEO.a4, W = G.PW - 2 * G.MX;
 
 // obra sin recortar en una columna fija, con su crédito debajo; al lado, el título y el primer párrafo
 function band(art, images, right) {
-  const [w, h] = art.size, scale = Math.min(ART / w, 190 / h);
+  const [w, h] = art.size, scale = Math.min(G.ART / w, G.ARTH / h);
   return { columns: [
-    { width: ART, stack: [{ image: images[art.file], width: w * scale, height: h * scale, margin: [0, 3, 0, 4] }, { text: art.caption, style: "caption" }] },
+    { width: G.ART, stack: [{ image: images[art.file], width: w * scale, height: h * scale, margin: [0, 3, 0, 4] }, { text: art.caption, style: "caption" }] },
     { width: "*", stack: right },
-  ], columnGap: 18, margin: [0, 16, 0, 10], unbreakable: true };
+  ], columnGap: G.GAP, margin: [0, 16, 0, 10], unbreakable: true };
 }
 
 const table = (head, rows, widths) => ({
@@ -88,22 +93,25 @@ async function wheelImage(svg) {
   return c.toDataURL("image/jpeg", 0.92);
 }
 
-/** data: ver savePdf en app.js. Devuelve un Blob. */
-export async function makePdf(data) {
+/** data: ver savePdf en app.js. Devuelve un Blob (opts.format: "a4" o "a5"; opts.bytes: Uint8Array en lugar de Blob). */
+export async function makePdf(data, opts = {}) {
   await loadLib();
+  G = GEO[opts.format] || GEO.a4; W = G.PW - 2 * G.MX;
+  const a5 = G === GEO.a5;
   const arts = [data.entry, ...data.sections.map((s) => s.art), data.closure, data.author.art].filter(Boolean);
   const files = [...new Set(arts.map((a) => a.file))];
   const images = {};
   await Promise.all(files.map(async (f) => { images[f] = await imageData(f); }));
 
-  const content = [
+  // en el cuadernillo, título, datos y obra de entrada van en la tapa: el interior empieza por la primera sección
+  const content = opts.noHead ? [] : [
     { text: "AsterOrbis", style: "brand" },
     { text: data.title, style: "title" },
     { text: data.meta, style: "meta", margin: [0, 0, 0, 4] },
     { text: data.kind, style: "meta", margin: [0, 0, 0, 6] },
     { canvas: [{ type: "line", x1: 0, y1: 0, x2: W, y2: 0, lineWidth: 0.6, lineColor: LINE }], margin: [0, 2, 0, 2] },
   ];
-  if (data.entry) {
+  if (data.entry && !opts.noHead) {
     const [w, h] = data.entry.size, scale = W / w;
     content.push({ image: images[data.entry.file], width: W, height: h * scale, margin: [0, 8, 0, 4] }, { text: data.entry.caption, style: "caption" });
   }
@@ -127,34 +135,114 @@ export async function makePdf(data) {
   // datos técnicos, en una sola página
   const half = Math.ceil(data.tech.asp.length / 2), col = (rows) => table(data.tech.aspHead, rows, ["*", 30]);
   content.push({ text: data.tech.h, style: "h2", margin: [0, 0, 0, 10], pageBreak: "before" });
-  content.push({ columns: [
-    { width: 215, stack: [data.tech.wheel ? { image: await wheelImage(data.tech.wheel), width: 215 } : { text: "" }, { text: data.tech.legend || "", style: "caption", alignment: "center", margin: [0, 0, 0, 6] }, { text: data.tech.angles || "", style: "meta", alignment: "center" }] },
+  const wheelStack = [data.tech.wheel ? { image: await wheelImage(data.tech.wheel), width: G.wheel, alignment: "center" } : { text: "" }, { text: data.tech.legend || "", style: "caption", alignment: "center", margin: [0, 0, 0, 6] }, { text: data.tech.angles || "", style: "meta", alignment: "center" }];
+  if (a5) content.push({ stack: wheelStack, margin: [0, 0, 0, 10] }, { stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)], margin: [0, 0, 0, 12], pageBreak: "before" });
+  else content.push({ columns: [
+    { width: G.wheel, stack: wheelStack },
     { width: "*", stack: [table(data.tech.posHead, data.tech.pos, data.tech.posWidths)] },
   ], columnGap: 18, margin: [0, 0, 0, 14] });
   content.push({ text: data.tech.aspectsH, style: "h3" });
-  content.push({ columns: [col(data.tech.asp.slice(0, half)), data.tech.asp.length > half ? col(data.tech.asp.slice(half)) : { text: "" }], columnGap: 18, margin: [0, 0, 0, 12] });
+  if (a5) content.push({ stack: [col(data.tech.asp)], margin: [0, 0, 0, 12] });
+  else content.push({ columns: [col(data.tech.asp.slice(0, half)), data.tech.asp.length > half ? col(data.tech.asp.slice(half)) : { text: "" }], columnGap: 18, margin: [0, 0, 0, 12] });
   if (data.tech.prov) content.push({ text: data.tech.prov, fontSize: 7.5, lineHeight: 1.25, color: MUTED, margin: [0, 0, 0, 5] });
   content.push({ text: data.disclaimer, fontSize: 7.5, lineHeight: 1.25, color: MUTED, margin: [0, 0, 0, 4] });
   if (data.credit) content.push({ text: data.credit, fontSize: 7.5, color: MUTED });
 
   const doc = {
-    pageSize: "A4", pageMargins: [MX, MT, MX, MB], content,
+    pageSize: { width: G.PW, height: G.PH }, pageMargins: [G.MX, G.MT, G.MX, G.MB], content,
     info: { title: data.title, author: "Bárbara Gutiérrez", creator: "AsterOrbis", producer: "AsterOrbis" },
-    defaultStyle: { font: "Body", fontSize: 10.5, lineHeight: 1.36, color: INK },
+    defaultStyle: { font: "Body", fontSize: G.fs, lineHeight: 1.36, color: INK },
     styles: {
       brand: { font: "Display", fontSize: 11, characterSpacing: 2.2, color: MUTED, margin: [0, 0, 0, 14] },
-      title: { font: "Display", fontSize: 26, lineHeight: 1.12, margin: [0, 0, 0, 8] },
+      title: { font: "Display", fontSize: G.title, lineHeight: 1.12, margin: [0, 0, 0, 8] },
       meta: { fontSize: 9, lineHeight: 1.2, color: MUTED },
-      h2: { font: "Display", fontSize: 16, lineHeight: 1.15, margin: [0, 14, 0, 6] },
+      h2: { font: "Display", fontSize: G.h2, lineHeight: 1.15, margin: [0, 14, 0, 6] },
       h3: { font: "Display", fontSize: 13, margin: [0, 0, 0, 6] },
       p: { margin: [0, 0, 0, 6] },
       caption: { font: "Display", italics: true, fontSize: 8.5, lineHeight: 1.2, color: MUTED },
     },
     // un título nunca queda solo al pie de una página
-    pageBreakBefore: (node) => !!node.headlineLevel && node.startPosition.top + node.headlineLevel > PH - MB,
-    footer: (page) => (page === 1 ? null : { text: String(page), alignment: "center", fontSize: 8.5, color: MUTED, margin: [0, 20, 0, 0] }),
+    pageBreakBefore: (node) => !!node.headlineLevel && node.startPosition.top + node.headlineLevel > G.PH - G.MB,
+    footer: (page) => (page === 1 && !opts.noHead ? null : { text: String(page), alignment: "center", fontSize: 8.5, color: MUTED, margin: [0, a5 ? 16 : 20, 0, 0] }),
   };
   return new Promise((ok, fail) => {
-    try { window.pdfMake.createPdf(doc).getBlob(ok); } catch (e) { fail(e); }
+    try { const pdf = window.pdfMake.createPdf(doc); if (opts.bytes) pdf.getBuffer((b) => ok(new Uint8Array(b))); else pdf.getBlob(ok); } catch (e) { fail(e); }
   });
+}
+
+// ---------------------------------------------------------------- cuadernillo para imprimir (21-12-2026, pedido de Bárbara)
+// Informe en A5 (media hoja A4), impuesto en hojas A4 apaisadas que se doblan al medio y se encastran (la primera por fuera).
+// Página 1: instrucciones; después, la hoja de tapas (300 g) y las del interior. Doble faz volteando por el lado largo.
+// Se abrocha por el lomo (el doblez) o se corta el doblez y se anilla por el margen izquierdo.
+let libReady = null;
+function loadPdfLib() {
+  return libReady ||= new Promise((ok, fail) => {
+    if (window.PDFLib) return ok();
+    const s = document.createElement("script"); s.src = new URL("vendor/pdf-lib-1.17.1.min.js", base).href;
+    s.onload = ok; s.onerror = () => { libReady = null; fail(new Error("pdf_lib")); }; document.head.append(s);
+  });
+}
+const pdfBytes = (doc) => new Promise((ok, fail) => { try { window.pdfMake.createPdf(doc).getBuffer((b) => ok(new Uint8Array(b))); } catch (e) { fail(e); } });
+
+async function coverBytes(data, images) {
+  const A5 = GEO.a5, w = A5.PW - 2 * 44;
+  const front = [
+    { text: "AsterOrbis", font: "Display", fontSize: 12, characterSpacing: 2.4, color: MUTED, margin: [0, 0, 0, 30] },
+    { text: data.title, font: "Display", fontSize: 22, lineHeight: 1.12, margin: [0, 0, 0, 10] },
+    { text: data.meta, fontSize: 9, lineHeight: 1.25, color: MUTED, margin: [0, 0, 0, 2] },
+    { text: data.kind, fontSize: 9, color: MUTED, margin: [0, 0, 0, 22] },
+  ];
+  if (data.entry) { const [aw, ah] = data.entry.size, sc = Math.min(w / aw, 230 / ah); front.push({ image: images[data.entry.file], width: aw * sc, height: ah * sc, alignment: "center" }); }
+  const back = [{ text: " ", margin: [0, 380, 0, 0] }];
+  if (data.back) { const [aw, ah] = data.back.size, sc = Math.min(150 / aw, 120 / ah); back.splice(0, 1, { image: images[data.back.file], width: aw * sc, height: ah * sc, alignment: "center", margin: [0, 250, 0, 14] }); }
+  back.push({ text: "AsterOrbis", font: "Display", fontSize: 12, characterSpacing: 2.4, color: MUTED, alignment: "center", margin: [0, 0, 0, 6] },
+    { text: "asterorbis.com", fontSize: 9, color: MUTED, alignment: "center", margin: [0, 0, 0, 3] },
+    { text: data.credit || "", fontSize: 8, color: MUTED, alignment: "center" });
+  return pdfBytes({ pageSize: { width: A5.PW, height: A5.PH }, pageMargins: [44, 56, 44, 44], defaultStyle: { font: "Body", color: INK },
+    content: [{ stack: front }, { stack: back, pageBreak: "before" }, { text: "", pageBreak: "before" }, { text: "", pageBreak: "before" }] });
+}
+
+async function instructionsBytes(T, sheets) {
+  const PW = 841.89, PH = 595.28, blue = "#2f4673";
+  const h = (t) => ({ text: t, font: "Display", fontSize: 12.5, color: blue, margin: [0, 8, 0, 3] });
+  const li = (arr) => ({ ol: arr.map((t) => ({ text: t, fontSize: 9.4, lineHeight: 1.2, margin: [0, 0, 0, 2.5] })) });
+  const ul = (arr) => ({ ul: arr.map((t) => ({ text: t, fontSize: 9.4, lineHeight: 1.2, margin: [0, 0, 0, 2.5] })) });
+  const last = 1 + 2 * sheets;
+  const fill = (s) => s.replace(/\{last\}/g, last).replace(/\{sheets\}/g, sheets).replace(/\{inner\}/g, sheets - 1);
+  const col1 = [
+    { text: "AsterOrbis", font: "Display", fontSize: 11, characterSpacing: 2.2, color: MUTED, margin: [0, 0, 0, 8] },
+    { text: T.title, font: "Display", fontSize: 20, color: INK, margin: [0, 0, 0, 6] },
+    { text: fill(T.intro), fontSize: 9.4, lineHeight: 1.2, margin: [0, 0, 0, 2] },
+    h(T.needH), ul(T.need.map(fill)),
+    h(T.printH), li(T.print.map(fill)),
+  ];
+  const col2 = [h(T.foldH), li(T.fold.map(fill)), h(T.bindH), li(T.bind.map(fill)), { text: T.contact, fontSize: 8.8, color: MUTED, margin: [0, 10, 0, 0] }];
+  return pdfBytes({ pageSize: { width: PW, height: PH }, pageMargins: [40, 32, 40, 26], defaultStyle: { font: "Body", color: INK },
+    content: [{ columns: [{ width: "*", stack: col1 }, { width: "*", stack: col2 }], columnGap: 30 }] });
+}
+
+/** Cuadernillo para imprimir. data: como makePdf, más data.print (textos de las instrucciones) y data.back (obra de la contratapa). */
+export async function makeBooklet(data) {
+  await loadLib(); await loadPdfLib();
+  const inner = await makePdf(data, { format: "a5", bytes: true, noHead: true });
+  const images = {};
+  for (const a of [data.entry, data.back].filter(Boolean)) images[a.file] ||= await imageData(a.file);
+  const cover = await coverBytes(data, images);
+  const { PDFDocument } = window.PDFLib, A5 = GEO.a5, SW = 841.89, SH = 595.28;
+  const src = await PDFDocument.load(inner), n0 = src.getPageCount(), n = Math.ceil(n0 / 4) * 4, sheets = n / 4;
+  const out = await PDFDocument.create();
+  out.setTitle(data.title); out.setAuthor("Bárbara Gutiérrez"); out.setCreator("AsterOrbis");
+  const ins = await PDFDocument.load(await instructionsBytes(data.print, sheets + 1));
+  for (const p of await out.copyPages(ins, [0])) out.addPage(p);
+  const pages = await out.embedPdf(src, src.getPageIndices());
+  const cv = await out.embedPdf(await PDFDocument.load(cover), [0, 1, 2, 3]);
+  const put = (sheet, pg, right) => { if (pg) sheet.drawPage(pg, { x: right ? SW / 2 : 0, y: 0, width: A5.PW, height: A5.PH }); };
+  const pg = (k) => (k <= n0 ? pages[k - 1] : null); // las páginas que faltan para completar el múltiplo de 4 quedan en blanco, al final
+  // tapas: afuera, contratapa | tapa; adentro, en blanco
+  { const f = out.addPage([SW, SH]); put(f, cv[1], false); put(f, cv[0], true); out.addPage([SW, SH]); }
+  for (let s = 1; s <= sheets; s++) {
+    const f = out.addPage([SW, SH]); put(f, pg(n + 2 - 2 * s), false); put(f, pg(2 * s - 1), true);
+    const b = out.addPage([SW, SH]); put(b, pg(2 * s), false); put(b, pg(n + 1 - 2 * s), true);
+  }
+  return new Blob([await out.save()], { type: "application/pdf" });
 }
