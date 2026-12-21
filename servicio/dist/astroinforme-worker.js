@@ -249,7 +249,7 @@ async function sendMailResult(env, { to, subject, text, html, key }) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + env.MAIL_API_KEY, ...key ? { "idempotency-key": key } : {} },
-      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text, ...html ? { html } : {}, ...env.ADMIN_EMAIL ? { reply_to: env.ADMIN_EMAIL } : {} })
+      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text, ...html ? { html } : {}, ...env.REPLY_TO || env.ADMIN_EMAIL ? { reply_to: env.REPLY_TO || env.ADMIN_EMAIL } : {} })
     });
     if (!r.ok) console.log(JSON.stringify({ event: "mail_rejected", status: r.status }));
     return { ok: r.ok, status: r.status };
