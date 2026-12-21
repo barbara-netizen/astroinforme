@@ -1,6 +1,6 @@
 // AsterOrbis — envío de correo (servicio 2.1; desde la 2.6 también el informe completo para quien lo pide con código).
 // Variables de Cloudflare: MAIL_API_KEY (secreto de Resend), MAIL_FROM ("AsterOrbis <informes@asterorbis.com>"),
-// ADMIN_EMAIL (recibe avisos y responde las consultas), APP_URL (opcional).
+// ADMIN_EMAIL (recibe avisos), REPLY_TO (opcional: dirección pública para respuestas; si falta, ADMIN_EMAIL), APP_URL (opcional).
 
 export const mailEnabled = (env) => !!(env.MAIL_API_KEY && env.MAIL_FROM);
 
@@ -11,7 +11,7 @@ export async function sendMailResult(env, { to, subject, text, html, key }) {
   try {
     const r = await fetch("https://api.resend.com/emails", { method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + env.MAIL_API_KEY, ...(key ? { "idempotency-key": key } : {}) },
-      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text, ...(html ? { html } : {}), ...(env.ADMIN_EMAIL ? { reply_to: env.ADMIN_EMAIL } : {}) }) });
+      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text, ...(html ? { html } : {}), ...(env.REPLY_TO || env.ADMIN_EMAIL ? { reply_to: env.REPLY_TO || env.ADMIN_EMAIL } : {}) }) });
     if (!r.ok) console.log(JSON.stringify({ event: "mail_rejected", status: r.status }));
     return { ok: r.ok, status: r.status };
   } catch (e) { console.log(JSON.stringify({ event: "mail_error" })); return { ok: false, status: null }; }
