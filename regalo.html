@@ -181,7 +181,7 @@ const ALT = "Bárbara Gutiérrez, «El guardián del universo»: papel calado ve
 
 function priceText() {
   const n = Number(health && health.prices && health.prices.ARS); if (!(n > 0)) return "";
-  return "$ " + n.toLocaleString(LOC[lang] || "es-AR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  return "$ " + n.toLocaleString(LOC[lang] || "es-AR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " (" + ({ es: "pesos argentinos", de: "argentinische Pesos", en: "Argentine pesos" })[lang] + ")";
 }
 function selling() {
   let test = false; try { test = q.get("venta") === "prueba" || sessionStorage.getItem("astroinforme.venta") === "prueba"; if (test) sessionStorage.setItem("astroinforme.venta", "prueba"); } catch (e) { }
