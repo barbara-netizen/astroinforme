@@ -32,7 +32,7 @@ export const PRINT_TEXTS = {
    "Anillado: pedí en la fotocopiadora que corten el doblez y anillen por el margen izquierdo. Con anillado, el cuadernillo se abre del todo y queda plano.",
    "Si querés, emparejá el borde abierto con un corte de 1 o 2 mm: con varias hojas, las del centro sobresalen un poco. Las últimas páginas, si quedaron libres, tienen renglones para tus notas."
   ],
-  "contact": "Si algo no sale bien, escribime: gutierrez.barbarita@gmail.com · Bárbara Gutiérrez"
+  "contact": "Si algo no sale bien, escribime: contacto@asterorbis.com · Bárbara Gutiérrez"
  },
  "de": {
   "title": "So druckst und bindest du deinen Bericht",
@@ -66,7 +66,7 @@ export const PRINT_TEXTS = {
    "Spiralbindung: Lass im Copyshop den Falz abschneiden und am linken Rand binden. So lässt sich das Heft ganz flach öffnen.",
    "Wenn du willst, schneide die offene Kante 1 bis 2 mm nach: bei mehreren Blättern stehen die mittleren etwas vor. Die letzten Seiten haben, wenn sie frei geblieben sind, Linien für deine Notizen."
   ],
-  "contact": "Wenn etwas nicht klappt, schreib mir: gutierrez.barbarita@gmail.com · Bárbara Gutiérrez"
+  "contact": "Wenn etwas nicht klappt, schreib mir: contacto@asterorbis.com · Bárbara Gutiérrez"
  },
  "en": {
   "title": "How to print and bind your report",
@@ -100,6 +100,6 @@ export const PRINT_TEXTS = {
    "Spiral binding: ask the print shop to cut the fold and bind along the left margin. The booklet then opens fully flat.",
    "If you like, trim the open edge by 1 or 2 mm: with several sheets, the middle ones stick out a little. Any pages left free at the end have lines for your notes."
   ],
-  "contact": "If anything goes wrong, write to me: gutierrez.barbarita@gmail.com · Bárbara Gutiérrez"
+  "contact": "If anything goes wrong, write to me: contacto@asterorbis.com · Bárbara Gutiérrez"
  }
 };

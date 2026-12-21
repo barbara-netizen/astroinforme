@@ -23,7 +23,7 @@ export const CONFIG = {
   //                de quien vende (ver servicio/PAGOS.md).
   //   "disabled" → generación pausada: la carta se calcula igual, el pedido de informes queda deshabilitado.
   //   El servicio tiene su propio modo (variable SERVICE_MODE); si el servicio dice "disabled", manda ese.
-  mode: "pilot",
+  mode: "paid",
   // intro: animación del logo al abrir la app, una vez por sesión («?intro» la muestra siempre, para probarla).
   intro: true,
   // sample: informe de muestra para una persona ficticia, visible antes de pedir uno propio (enlace «?muestra»).
